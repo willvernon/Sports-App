@@ -1,0 +1,152 @@
+/**
+ * Timezone-aware date utilities
+ * Fixes the issue where UTC dates cause "today" to show incorrectly
+ */
+
+/**
+ * Get the current date in YYYY-MM-DD format for a specific timezone
+ * @param timezone - IANA timezone string (e.g., 'America/New_York'). Defaults to browser timezone.
+ * @returns Date string in YYYY-MM-DD format
+ */
+export function getLocalDate(timezone?: string): string {
+  const now = new Date();
+
+  if (!timezone) {
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  try {
+    const formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+
+    const parts = formatter.formatToParts(now);
+    const year = parts.find((p) => p.type === "year")?.value;
+    const month = parts.find((p) => p.type === "month")?.value;
+    const day = parts.find((p) => p.type === "day")?.value;
+    return `${year}-${month}-${day}`;
+  } catch {
+    return getLocalDate();
+  }
+}
+
+/**
+ * Format a date string with relative labels (Today, Tomorrow, Yesterday)
+ * @param dateStr - Date string in YYYY-MM-DD format
+ * @param timezone - IANA timezone string. Defaults to browser timezone.
+ * @returns Formatted date label
+ */
+export function formatDateLabel(dateStr: string, timezone?: string): string {
+  const today = getLocalDate(timezone);
+
+  if (dateStr === today) {
+    return "Today";
+  }
+
+  const tomorrow = addDays(today, 1);
+  if (dateStr === tomorrow) {
+    return "Tomorrow";
+  }
+
+  const yesterday = addDays(today, -1);
+  if (dateStr === yesterday) {
+    return "Yesterday";
+  }
+
+  // For other dates, format as "Mon, Jan 6"
+  const date = new Date(dateStr + "T00:00:00");
+  const dayOfWeek = date.toLocaleDateString("en-US", { weekday: "short" });
+  const month = date.toLocaleDateString("en-US", { month: "short" });
+  const day = date.getDate();
+
+  return `${dayOfWeek}, ${month} ${day}`;
+}
+
+/**
+ * Generate a range of dates in YYYY-MM-DD format
+ * @param startDays - Number of days before today (negative for past dates)
+ * @param endDays - Number of days after today (positive for future dates)
+ * @param timezone - IANA timezone string. Defaults to browser timezone.
+ * @returns Array of date strings
+ */
+export function generateDateRange(
+  startDays: number,
+  endDays: number,
+  timezone?: string
+): string[] {
+  const today = getLocalDate(timezone);
+  const dates: string[] = [];
+
+  // Add past dates
+  for (let i = startDays; i < 0; i++) {
+    dates.push(addDays(today, i));
+  }
+
+  // Add today
+  dates.push(today);
+
+  // Add future dates
+  for (let i = 1; i <= endDays; i++) {
+    dates.push(addDays(today, i));
+  }
+
+  return dates;
+}
+
+/**
+ * Add days to a date string
+ * @param dateStr - Date string in YYYY-MM-DD format
+ * @param days - Number of days to add (negative to subtract)
+ * @returns New date string in YYYY-MM-DD format
+ */
+export function addDays(dateStr: string, days: number): string {
+  const date = new Date(dateStr + "T00:00:00");
+  date.setDate(date.getDate() + days);
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Parse a date string and return a Date object at midnight local time
+ * @param dateStr - Date string in YYYY-MM-DD format
+ * @returns Date object
+ */
+export function parseLocalDate(dateStr: string): Date {
+  return new Date(dateStr + "T00:00:00");
+}
+
+/**
+ * Get the difference in days between two date strings
+ * @param date1 - First date string in YYYY-MM-DD format
+ * @param date2 - Second date string in YYYY-MM-DD format
+ * @returns Number of days difference (positive if date1 is after date2)
+ */
+export function daysDifference(date1: string, date2: string): number {
+  const d1 = parseLocalDate(date1);
+  const d2 = parseLocalDate(date2);
+  const diffTime = d1.getTime() - d2.getTime();
+  return Math.round(diffTime / (1000 * 60 * 60 * 24));
+}
+
+/**
+ * Common timezone options for the US
+ */
+export const US_TIMEZONES = [
+  { value: "America/New_York", label: "Eastern Time (ET)" },
+  { value: "America/Chicago", label: "Central Time (CT)" },
+  { value: "America/Denver", label: "Mountain Time (MT)" },
+  { value: "America/Phoenix", label: "Arizona Time (MST)" },
+  { value: "America/Los_Angeles", label: "Pacific Time (PT)" },
+  { value: "America/Anchorage", label: "Alaska Time (AKT)" },
+  { value: "Pacific/Honolulu", label: "Hawaii Time (HST)" },
+] as const;

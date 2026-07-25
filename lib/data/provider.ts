@@ -1,0 +1,101 @@
+import type {
+  BetStatus,
+  BetType,
+  BetSide,
+  DateScope,
+  FantasyPlayer,
+  FantasySeasonSummary,
+  Game,
+  GameDetailResponse,
+  GamesFilter,
+  League,
+  PlayerCareerSeason,
+  PlayerPerformance,
+  PlayerProfile,
+  PlayerSplits,
+  Profile,
+  RankedMetric,
+  SearchResult,
+  SearchType,
+  Sportsbook,
+  StatSplit,
+  Team,
+  TeamPerformance,
+  TeamProfile,
+  UserBet,
+} from "@/lib/types";
+
+export interface GetGamesParams {
+  league?: League | "all";
+  dateScope: DateScope;
+  filter?: GamesFilter;
+  /** When set, return games involving this team id */
+  teamId?: string;
+}
+
+export interface CreateBetInput {
+  game_id: string;
+  bet_type: Exclude<BetType, "parlay">;
+  bet_side?: BetSide;
+  team_id?: string;
+  amount: number;
+  odds: number;
+  line?: number;
+  description?: string;
+  sportsbook?: Sportsbook | string;
+  prop_description?: string;
+  prop_target?: string;
+  prop_value?: number;
+}
+
+export interface UpdateBetInput {
+  amount?: number;
+  odds?: number;
+  line?: number;
+  sportsbook?: Sportsbook | string;
+  status?: BetStatus;
+  result_amount?: number;
+  description?: string;
+}
+
+export interface SearchParams {
+  q: string;
+  type?: SearchType;
+}
+
+export interface SportsDataProvider {
+  getGames(params: GetGamesParams): Promise<{
+    games: Game[];
+    watchlist: string[];
+  }>;
+  getGame(id: string): Promise<Game | null>;
+  getGameDetail(id: string): Promise<GameDetailResponse | null>;
+  getTeams(league?: League): Promise<Team[]>;
+  getTeam(id: string): Promise<TeamProfile | null>;
+  getTeamRoster(id: string): Promise<PlayerProfile[]>;
+  getTeamPerformances(id: string): Promise<TeamPerformance[]>;
+  getTeamSplits(id: string): Promise<StatSplit[]>;
+  getFantasyRoster(): Promise<FantasyPlayer[]>;
+  search(params: SearchParams): Promise<SearchResult>;
+  getPlayer(id: string): Promise<PlayerProfile | null>;
+  getPlayerPerformances(id: string): Promise<PlayerPerformance[]>;
+  getPlayerSplits(id: string): Promise<PlayerSplits | null>;
+  getPlayerFantasy(id: string): Promise<FantasySeasonSummary | null>;
+  getPlayerCareer(id: string): Promise<PlayerCareerSeason[]>;
+  getCompareMetrics(
+    kind: "player" | "team",
+    id: string
+  ): Promise<RankedMetric[]>;
+  getBets(): Promise<UserBet[]>;
+  createBet(input: CreateBetInput): Promise<UserBet>;
+  updateBet(id: string, input: UpdateBetInput): Promise<UserBet>;
+  deleteBet(id: string): Promise<void>;
+  getWatchlist(): Promise<string[]>;
+  toggleWatch(
+    gameId: string
+  ): Promise<{ watching: boolean; watchlist: string[] }>;
+  getProfile(): Promise<Profile>;
+  updateProfile(updates: Partial<Profile>): Promise<Profile>;
+  getFavoriteTeams(): Promise<string[]>;
+  setFavoriteTeams(teamIds: string[]): Promise<string[]>;
+}

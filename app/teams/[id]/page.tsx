@@ -1,0 +1,304 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { ChevronLeft, ArrowLeftRight } from "lucide-react";
+import { Header } from "@/components/layout/Header";
+import { BottomNav } from "@/components/layout/BottomNav";
+import { Skeleton } from "@/components/ui/skeleton";
+import { DashboardTabs } from "@/components/stats/DashboardTabs";
+import { StatStrip } from "@/components/stats/StatStrip";
+import { PerformanceList } from "@/components/stats/PerformanceList";
+import { SplitsTable } from "@/components/stats/SplitsTable";
+import { CompareSheet } from "@/components/stats/CompareSheet";
+import {
+  useTeam,
+  useTeamPerformances,
+  useTeamRoster,
+  useTeamSplits,
+} from "@/lib/hooks/useTeam";
+import { useGames } from "@/lib/hooks/useGames";
+import { cn } from "@/lib/utils";
+
+type Tab = "overview" | "schedule" | "roster" | "stats" | "history";
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: "overview", label: "Overview" },
+  { value: "schedule", label: "Schedule" },
+  { value: "roster", label: "Roster" },
+  { value: "stats", label: "Stats" },
+  { value: "history", label: "History" },
+];
+
+export default function TeamPage() {
+  const params = useParams();
+  const router = useRouter();
+  const id = typeof params.id === "string" ? params.id : null;
+  const [tab, setTab] = useState<Tab>("overview");
+  const [compareOpen, setCompareOpen] = useState(false);
+
+  const { data: profile, isLoading, isError } = useTeam(id);
+  const { data: roster = [] } = useTeamRoster(id);
+  const { data: performances = [] } = useTeamPerformances(id);
+  const { data: splits = [] } = useTeamSplits(id);
+  const { data: upcomingData } = useGames("all", "upcoming", "all", id);
+  const { data: todayData } = useGames("all", "today", "all", id);
+
+  const scheduleGames = useMemo(() => {
+    const today = todayData?.games ?? [];
+    const upcoming = upcomingData?.games ?? [];
+    return [...today, ...upcoming];
+  }, [todayData, upcomingData]);
+
+  const overviewMetrics = useMemo(() => {
+    if (!profile) return [];
+    const { seasonStats } = profile;
+    return [
+      {
+        label: "Record",
+        value: `${seasonStats.wins}-${seasonStats.losses}`,
+      },
+      ...(seasonStats.streak
+        ? [{ label: "Streak", value: seasonStats.streak }]
+        : []),
+      ...seasonStats.metrics,
+    ];
+  }, [profile]);
+
+  return (
+    <div className="min-h-screen bg-background pb-20 md:pb-0">
+      <Header />
+
+      <main className="container max-w-2xl space-y-4 px-4 py-4 md:px-6 md:py-6">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="flex min-h-[44px] items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Back
+          </button>
+          {profile && (
+            <button
+              type="button"
+              onClick={() => setCompareOpen(true)}
+              className="flex min-h-[44px] items-center gap-1.5 rounded-full bg-white/5 px-3 text-sm font-medium hover:bg-white/10"
+            >
+              <ArrowLeftRight className="h-4 w-4" />
+              Compare
+            </button>
+          )}
+        </div>
+
+        {isLoading ? (
+          <div className="space-y-4">
+            <Skeleton className="h-20 w-full rounded-2xl" />
+            <Skeleton className="h-12 w-full rounded-2xl" />
+            <Skeleton className="h-28 w-full rounded-2xl" />
+          </div>
+        ) : isError || !profile ? (
+          <div className="rounded-2xl bg-white/[0.04] px-6 py-12 text-center">
+            <p className="text-sm font-medium">Team not found</p>
+          </div>
+        ) : (
+          <>
+            <header className="flex items-start gap-4">
+              {profile.team.logo_url ? (
+                <Image
+                  src={profile.team.logo_url}
+                  alt=""
+                  width={64}
+                  height={64}
+                  className="h-16 w-16 object-contain"
+                  unoptimized
+                />
+              ) : (
+                <div className="h-16 w-16 rounded-full bg-white/10" />
+              )}
+              <div className="min-w-0 flex-1">
+                <h1 className="text-2xl font-bold tracking-tight">
+                  {profile.team.display_name}
+                </h1>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {profile.team.abbreviation} · {profile.team.league} ·{" "}
+                  {profile.season.label}
+                </p>
+                <div className="mt-2 flex gap-1">
+                  {profile.form.map((r, i) => (
+                    <span
+                      key={`${r}-${i}`}
+                      className={cn(
+                        "flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold",
+                        r === "W"
+                          ? "bg-green-500/20 text-green-400"
+                          : "bg-red-500/20 text-red-400"
+                      )}
+                    >
+                      {r}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </header>
+
+            <DashboardTabs tabs={TABS} value={tab} onChange={setTab} />
+
+            {tab === "overview" && (
+              <div className="space-y-4">
+                <StatStrip metrics={overviewMetrics} />
+                <section className="space-y-2">
+                  <div className="flex items-center justify-between px-1">
+                    <h2 className="text-sm font-semibold text-muted-foreground">
+                      Recent
+                    </h2>
+                    <Link
+                      href={`/scores?team=${profile.team.id}`}
+                      className="text-xs font-medium text-primary"
+                    >
+                      Scores filter
+                    </Link>
+                  </div>
+                  <PerformanceList items={performances.slice(0, 4)} />
+                </section>
+              </div>
+            )}
+
+            {tab === "schedule" && (
+              <div className="space-y-2">
+                {scheduleGames.length === 0 ? (
+                  <div className="rounded-2xl bg-white/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
+                    No upcoming games in mock schedule.
+                  </div>
+                ) : (
+                  scheduleGames.map((g) => {
+                    const isHome = g.home_team_id === id;
+                    const opp = isHome ? g.away_team : g.home_team;
+                    return (
+                      <div
+                        key={g.id}
+                        className="flex items-center gap-3 rounded-2xl bg-white/[0.05] px-4 py-3"
+                      >
+                        {opp?.logo_url && (
+                          <Image
+                            src={opp.logo_url}
+                            alt=""
+                            width={32}
+                            height={32}
+                            className="h-8 w-8 object-contain"
+                            unoptimized
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-semibold">
+                            {isHome ? "vs" : "@"} {opp?.abbreviation}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {new Date(g.scheduled_date).toLocaleString([], {
+                              weekday: "short",
+                              month: "short",
+                              day: "numeric",
+                              hour: "numeric",
+                              minute: "2-digit",
+                            })}
+                            {g.broadcast ? ` · ${g.broadcast}` : ""}
+                          </div>
+                        </div>
+                        <span className="text-xs font-medium uppercase text-muted-foreground">
+                          {g.status}
+                        </span>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {tab === "roster" && (
+              <div className="space-y-1">
+                {roster.length === 0 ? (
+                  <div className="rounded-2xl bg-white/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
+                    Roster coming soon for this team.
+                  </div>
+                ) : (
+                  roster.map((p) => (
+                    <Link
+                      key={p.id}
+                      href={`/players/${p.id}`}
+                      className="flex min-h-[56px] items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors hover:bg-white/5"
+                    >
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-xs font-semibold">
+                        {p.position}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-semibold">
+                          {p.name}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          #{p.jersey ?? "—"} · {p.seasonStats.metrics[0]?.label}{" "}
+                          {p.seasonStats.metrics[0]?.value}
+                        </div>
+                      </div>
+                    </Link>
+                  ))
+                )}
+              </div>
+            )}
+
+            {tab === "stats" && <SplitsTable splits={splits} />}
+
+            {tab === "history" && (
+              <div className="space-y-2">
+                {profile.seasons.map((season, idx) => {
+                  const w = Math.max(
+                    4,
+                    profile.seasonStats.wins - idx * 2
+                  );
+                  const l = profile.seasonStats.losses + idx;
+                  return (
+                    <div
+                      key={season.id}
+                      className="rounded-2xl bg-white/[0.05] px-4 py-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold">{season.label}</span>
+                        <span className="text-sm tabular-nums text-muted-foreground">
+                          {w}-{l}
+                        </span>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {profile.seasonStats.metrics.map((m) => (
+                          <div key={m.label}>
+                            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                              {m.label}
+                            </div>
+                            <div className="text-sm font-semibold tabular-nums">
+                              {m.value}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <CompareSheet
+              open={compareOpen}
+              onOpenChange={setCompareOpen}
+              kind="team"
+              leftId={profile.team.id}
+              leftName={profile.team.abbreviation}
+              league={profile.team.league}
+            />
+          </>
+        )}
+      </main>
+
+      <BottomNav />
+    </div>
+  );
+}
