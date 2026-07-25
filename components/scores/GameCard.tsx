@@ -130,6 +130,7 @@ export function GameCard({
         <TeamRow
           team={away}
           abbr={awayAbbr}
+          homeAway="away"
           score={game.away_score}
           record={game.away_record}
           showScore={showScores}
@@ -145,6 +146,7 @@ export function GameCard({
         <TeamRow
           team={home}
           abbr={homeAbbr}
+          homeAway="home"
           score={game.home_score}
           record={game.home_record}
           showScore={showScores}
@@ -242,6 +244,7 @@ function buildFacts(game: Game) {
 function TeamRow({
   team,
   abbr,
+  homeAway,
   score,
   record,
   showScore,
@@ -253,6 +256,7 @@ function TeamRow({
 }: {
   team?: Team;
   abbr: string;
+  homeAway: "home" | "away";
   score?: number;
   record?: string;
   showScore: boolean;
@@ -263,10 +267,25 @@ function TeamRow({
   isFavored?: boolean;
 }) {
   return (
-    <div className={cn("flex items-center gap-3", dimmed && "opacity-55")}>
+    <div className={cn("flex items-center gap-2", dimmed && "opacity-55")}>
+      {/*
+        Site marker, in the "AWAY @ HOME" convention: the `@` sits on the home
+        row because that's the team being visited. It gets its own fixed-width
+        column so both rows stay aligned — putting it inline would shift the
+        logos relative to each other.
+      */}
+      <span
+        aria-hidden="true"
+        className="w-3 shrink-0 text-center text-[13px] font-semibold leading-none text-muted-foreground"
+      >
+        {homeAway === "home" ? "@" : ""}
+      </span>
+
+      <span className="sr-only">{homeAway === "home" ? "Home:" : "Away:"}</span>
+
       <TeamLogo team={team} size={28} />
 
-      <div className="min-w-0 flex-1">
+      <div className="ml-1 min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <span className="truncate text-[15px] font-semibold tracking-tight">
             {team?.name ?? abbr}

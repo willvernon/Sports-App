@@ -7,6 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ChevronLeft, ArrowLeftRight } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AdaptiveSection } from "@/components/layout/AdaptiveSection";
 import { DashboardTabs } from "@/components/stats/DashboardTabs";
 import { StatStrip } from "@/components/stats/StatStrip";
 import { FormSparkline } from "@/components/stats/FormSparkline";
@@ -67,7 +68,7 @@ export default function PlayerPage() {
   }, [player, fantasy]);
 
   return (
-    <AppShell width="reading" className="space-y-4">
+    <AppShell width="feed" className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
@@ -136,47 +137,48 @@ export default function PlayerPage() {
               </div>
             </header>
 
-            <DashboardTabs tabs={TABS} value={tab} onChange={setTab} />
+            {/* Season line and form are the reason you opened the page —
+                never behind a tab. */}
+            <StatStrip metrics={overviewMetrics} />
+            <FormSparkline values={formValues} ariaLabel="Recent fantasy form" />
 
-            {tab === "overview" && (
-              <div className="space-y-4">
-                <StatStrip metrics={overviewMetrics} />
-                <FormSparkline
-                  values={formValues}
-                  ariaLabel="Recent fantasy form"
+            {/* Tabs are a small-screen affordance only; see AdaptiveSection. */}
+            <div className="xl:hidden">
+              <DashboardTabs tabs={TABS} value={tab} onChange={setTab} />
+            </div>
+
+            <div className="space-y-4 xl:grid xl:grid-cols-3 xl:items-start xl:gap-5 xl:space-y-0">
+              <AdaptiveSection id="overview" activeId={tab} title="Latest">
+                <PerformanceList items={performances.slice(0, 3)} />
+              </AdaptiveSection>
+
+              <AdaptiveSection id="games" activeId={tab} title="Game log">
+                <PerformanceList
+                  items={performances}
+                  emptyLabel={perfsLoading ? "Loading…" : "No performances yet."}
                 />
-                <section className="space-y-2">
-                  <h2 className="px-1 text-sm font-semibold text-muted-foreground">
-                    Latest
-                  </h2>
-                  <PerformanceList items={performances.slice(0, 3)} />
-                </section>
-              </div>
-            )}
+              </AdaptiveSection>
 
-            {tab === "games" && (
-              <PerformanceList
-                items={performances}
-                emptyLabel={
-                  perfsLoading ? "Loading…" : "No performances yet."
-                }
-              />
-            )}
+              <AdaptiveSection id="splits" activeId={tab} title="Splits">
+                <SplitsTable splits={splitsData?.splits ?? []} />
+              </AdaptiveSection>
 
-            {tab === "splits" && (
-              <SplitsTable splits={splitsData?.splits ?? []} />
-            )}
+              <AdaptiveSection
+                id="fantasy"
+                activeId={tab}
+                title="Fantasy"
+                className="xl:col-span-2"
+              >
+                {fantasy ? (
+                  <FantasySeries summary={fantasy} />
+                ) : (
+                  <div className="rounded-2xl bg-white/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
+                    Fantasy data unavailable.
+                  </div>
+                )}
+              </AdaptiveSection>
 
-            {tab === "fantasy" &&
-              (fantasy ? (
-                <FantasySeries summary={fantasy} />
-              ) : (
-                <div className="rounded-2xl bg-white/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
-                  Fantasy data unavailable.
-                </div>
-              ))}
-
-            {tab === "career" && (
+              <AdaptiveSection id="career" activeId={tab} title="Career">
               <div className="space-y-2">
                 {career.map((row) => (
                   <div
@@ -204,7 +206,8 @@ export default function PlayerPage() {
                   </div>
                 ))}
               </div>
-            )}
+              </AdaptiveSection>
+            </div>
 
             <CompareSheet
               open={compareOpen}

@@ -46,21 +46,66 @@ export function GameDetailSheet({
   if (!game) {
     return null;
   }
+
   const statsStatus = details?.header.status ?? game.status;
   const statsAvailable = details?.statsAvailable;
   const statsErrorMessage = detailsError
     ? "Unable to load game details. Please try again."
     : undefined;
 
+  const compare = (
+    <HeadToHeadCompare
+      rows={details?.compareStats ?? []}
+      leftTeamAbbr={game.away_team?.abbreviation || "AWAY"}
+      rightTeamAbbr={game.home_team?.abbreviation || "HOME"}
+      leftTeamColor={game.away_team?.color}
+      rightTeamColor={game.home_team?.color}
+      leftTeamAltColor={game.away_team?.alternate_color}
+      rightTeamAltColor={game.home_team?.alternate_color}
+      isLoading={detailsLoading}
+      gameStatus={statsStatus}
+      statsAvailable={statsAvailable}
+      errorMessage={statsErrorMessage}
+    />
+  );
+
+  const playerStats = (
+    <PlayerStats
+      playerStats={details?.playerStats}
+      game={game}
+      isLoading={detailsLoading}
+      gameStatus={statsStatus}
+      errorMessage={statsErrorMessage}
+    />
+  );
+
+  const addBetButton = (
+    <Button onClick={() => setShowAddBet(true)} className="min-h-[44px] w-full">
+      <Plus className="mr-2 h-4 w-4" />
+      Add Bet
+    </Button>
+  );
+
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        {/*
+          Grows with the screen instead of staying a phone-width modal on a
+          desktop. At lg there is room to drop the tabs entirely and show the
+          comparison and the box score side by side, which is the whole point:
+          on a big screen nobody should have to toggle to see both.
+        */}
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto lg:max-w-5xl xl:max-w-6xl">
           <DialogHeader>
             <div className="flex items-center justify-between pr-12">
-              <DialogTitle>Game Details</DialogTitle>
+              <DialogTitle>
+                {game.away_team?.abbreviation ?? "Away"} @{" "}
+                {game.home_team?.abbreviation ?? "Home"}
+              </DialogTitle>
               <button
                 type="button"
+                aria-label={isWatching ? "Unwatch game" : "Watch game"}
+                aria-pressed={Boolean(isWatching)}
                 onClick={(e) => {
                   e.stopPropagation();
                   onToggleWatch?.();
@@ -79,53 +124,45 @@ export function GameDetailSheet({
             </div>
           </DialogHeader>
 
-          <Tabs defaultValue="overview" className="w-full">
+          <GameDetailHeader
+            game={game}
+            details={details}
+            onNavigateAway={() => onOpenChange(false)}
+          />
+
+          {/* Desktop: everything at once, no tabs. */}
+          <div className="hidden lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+            <div className="space-y-4">
+              <h3 className="px-1 text-sm font-semibold text-muted-foreground">
+                Head-to-head
+              </h3>
+              {compare}
+              {addBetButton}
+            </div>
+
+            <div className="min-w-0 space-y-4">
+              <h3 className="px-1 text-sm font-semibold text-muted-foreground">
+                Box score
+              </h3>
+              {playerStats}
+            </div>
+          </div>
+
+          {/* Mobile: tabs, because there genuinely isn't room. */}
+          <Tabs defaultValue="overview" className="w-full lg:hidden">
             <TabsList className="w-full">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="stats">Stats</TabsTrigger>
             </TabsList>
 
             <TabsContent value="overview" className="space-y-4">
-              <GameDetailHeader
-                game={game}
-                details={details}
-                onNavigateAway={() => onOpenChange(false)}
-              />
-
-              <HeadToHeadCompare
-                rows={details?.compareStats ?? []}
-                leftTeamAbbr={game.away_team?.abbreviation || "AWAY"}
-                rightTeamAbbr={game.home_team?.abbreviation || "HOME"}
-                leftTeamColor={game.away_team?.color}
-                rightTeamColor={game.home_team?.color}
-                leftTeamAltColor={game.away_team?.alternate_color}
-                rightTeamAltColor={game.home_team?.alternate_color}
-                isLoading={detailsLoading}
-                gameStatus={statsStatus}
-                statsAvailable={statsAvailable}
-                errorMessage={statsErrorMessage}
-              />
-
-              {/* Add Bet Button */}
-              <Button
-                onClick={() => setShowAddBet(true)}
-                className="min-h-[44px] w-full"
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                Add Bet
-              </Button>
+              {compare}
+              {addBetButton}
             </TabsContent>
 
             <TabsContent value="stats" className="space-y-4">
-              <PlayerStats
-                playerStats={details?.playerStats}
-                game={game}
-                isLoading={detailsLoading}
-                gameStatus={statsStatus}
-                errorMessage={statsErrorMessage}
-              />
+              {playerStats}
             </TabsContent>
-
           </Tabs>
         </DialogContent>
       </Dialog>

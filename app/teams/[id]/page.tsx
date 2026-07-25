@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ChevronLeft, ArrowLeftRight } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { AdaptiveSection } from "@/components/layout/AdaptiveSection";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardTabs } from "@/components/stats/DashboardTabs";
 import { StatStrip } from "@/components/stats/StatStrip";
@@ -67,7 +68,7 @@ export default function TeamPage() {
   }, [profile]);
 
   return (
-    <AppShell width="reading" className="space-y-4">
+    <AppShell width="feed" className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
@@ -140,29 +141,33 @@ export default function TeamPage() {
               </div>
             </header>
 
-            <DashboardTabs tabs={TABS} value={tab} onChange={setTab} />
+            {/* Season summary is never hidden behind a tab — it's the answer
+                to "how are they doing", which is why you opened the page. */}
+            <StatStrip metrics={overviewMetrics} />
 
-            {tab === "overview" && (
-              <div className="space-y-4">
-                <StatStrip metrics={overviewMetrics} />
-                <section className="space-y-2">
-                  <div className="flex items-center justify-between px-1">
-                    <h2 className="text-sm font-semibold text-muted-foreground">
-                      Recent
-                    </h2>
-                    <Link
-                      href={`/scores?team=${profile.team.id}`}
-                      className="text-xs font-medium text-primary"
-                    >
-                      Scores filter
-                    </Link>
-                  </div>
-                  <PerformanceList items={performances.slice(0, 4)} />
-                </section>
-              </div>
-            )}
+            {/* Tabs are a small-screen affordance only; see AdaptiveSection. */}
+            <div className="xl:hidden">
+              <DashboardTabs tabs={TABS} value={tab} onChange={setTab} />
+            </div>
 
-            {tab === "schedule" && (
+            <div className="space-y-4 xl:grid xl:grid-cols-3 xl:items-start xl:gap-5 xl:space-y-0">
+              <AdaptiveSection
+                id="overview"
+                activeId={tab}
+                title="Recent form"
+                action={
+                  <Link
+                    href={`/scores?team=${profile.team.id}`}
+                    className="text-xs font-medium text-primary"
+                  >
+                    Scores filter
+                  </Link>
+                }
+              >
+                <PerformanceList items={performances.slice(0, 4)} />
+              </AdaptiveSection>
+
+            <AdaptiveSection id="schedule" activeId={tab} title="Schedule">
               <div className="space-y-2">
                 {scheduleGames.length === 0 ? (
                   <div className="rounded-2xl bg-white/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
@@ -210,9 +215,9 @@ export default function TeamPage() {
                   })
                 )}
               </div>
-            )}
+            </AdaptiveSection>
 
-            {tab === "roster" && (
+            <AdaptiveSection id="roster" activeId={tab} title="Roster">
               <div className="space-y-1">
                 {roster.length === 0 ? (
                   <div className="rounded-2xl bg-white/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
@@ -241,11 +246,18 @@ export default function TeamPage() {
                   ))
                 )}
               </div>
-            )}
+            </AdaptiveSection>
 
-            {tab === "stats" && <SplitsTable splits={splits} />}
+            <AdaptiveSection
+              id="stats"
+              activeId={tab}
+              title="Splits"
+              className="xl:col-span-2"
+            >
+              <SplitsTable splits={splits} />
+            </AdaptiveSection>
 
-            {tab === "history" && (
+            <AdaptiveSection id="history" activeId={tab} title="History">
               <div className="space-y-2">
                 {profile.seasons.map((season, idx) => {
                   const w = Math.max(
@@ -280,7 +292,8 @@ export default function TeamPage() {
                   );
                 })}
               </div>
-            )}
+            </AdaptiveSection>
+            </div>
 
             <CompareSheet
               open={compareOpen}
