@@ -24,6 +24,7 @@ import {
   getTeamPerformances,
   getTeamProfile,
   getTeamRoster,
+  getTeamBenchmarks,
   getTeamSplits,
 } from "@/lib/data/mock/dashboards";
 import {
@@ -205,6 +206,10 @@ export const mockProvider: SportsDataProvider = {
 
   async getTeamPerformances(id) {
     return getTeamPerformances(id);
+  },
+
+  async getTeamBenchmarks(id) {
+    return getTeamBenchmarks(id);
   },
 
   async getTeamSplits(id) {

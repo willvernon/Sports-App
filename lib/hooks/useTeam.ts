@@ -62,3 +62,12 @@ export function useCompareMetrics(
     },
   });
 }
+
+export function useTeamBenchmarks(id: string | null) {
+  return useQuery({
+    queryKey: ["team-benchmarks", id],
+    queryFn: () => getProvider().getTeamBenchmarks(id as string),
+    enabled: Boolean(id),
+    staleTime: 5 * 60 * 1000,
+  });
+}

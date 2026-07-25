@@ -51,6 +51,22 @@
     --border: 0 0% 15%;
     --input: 0 0% 15%;
     --ring: 217 91% 60%;
+
+    /*
+     * Diverging scale for "compared to the league".
+     *
+     * Teal/amber rather than green/red on purpose: green-red is the visual
+     * language of sportsbook profit-and-loss, and it's the single worst pair
+     * for the ~8% of men with red-green colour deficiency. Teal and amber
+     * separate cleanly by both hue and lightness, so the direction survives
+     * greyscale and the most common forms of colourblindness.
+     */
+    --above: 172 66% 45%;
+    --below: 38 92% 50%;
+    /* Surfaces referenced by tailwind.config.ts but previously undefined. */
+    --surface: 0 0% 8%;
+    --surface-elevated: 0 0% 12%;
+    --primary-dark: 217 91% 45%;
   }
 }
 

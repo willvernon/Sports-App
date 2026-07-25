@@ -6,9 +6,11 @@ import {
   getPlayerById,
 } from "@/lib/data/mock/players";
 import type {
+  BenchmarkedMetric,
   FantasySeasonSummary,
   FantasyWeekPoint,
   League,
+  TeamBenchmarkSplit,
   PlayerCareerSeason,
   PlayerPerformance,
   PlayerProfile,
@@ -450,6 +452,8 @@ export function getTeamPerformances(teamId: string): TeamPerformance[] {
         PTS: teamScore,
         OPP: oppScore,
         DIFF: teamScore - oppScore,
+        YDS: teamYards(g.id, teamId, team.league),
+        TO: teamTurnovers(g.id, teamId),
       },
     } satisfies TeamPerformance;
   });
@@ -476,13 +480,184 @@ export function getTeamPerformances(teamId: string): TeamPerformance[] {
       oppScore: os,
       won,
       primaryLine: won ? `Won ${ts}-${os}` : `Lost ${ts}-${os}`,
-      stats: { PTS: ts, OPP: os, DIFF: ts - os },
+      stats: {
+        PTS: ts,
+        OPP: os,
+        DIFF: ts - os,
+        YDS: teamYards(`gen-${i}`, teamId, team.league),
+        TO: teamTurnovers(`gen-${i}`, teamId),
+      },
     };
   });
 
   return [...fromGames, ...generated]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     .slice(0, 12);
+}
+
+/* -------------------------------------------------------------------------- */
+/* League benchmarks                                                          */
+/* -------------------------------------------------------------------------- */
+
+/** Deterministic per-game yardage, scaled to the sport. */
+function teamYards(gameKey: string, teamId: string, league: League): number {
+  const seed = hash(`${gameKey}-${teamId}-yds`);
+  return league === "NBA" || league === "CBB"
+    ? seeded(seed, 88, 124)
+    : seeded(seed, 210, 470);
+}
+
+/** Deterministic per-game giveaways. */
+function teamTurnovers(gameKey: string, teamId: string): number {
+  return seeded(hash(`${gameKey}-${teamId}-to`), 0, 4);
+}
+
+interface MetricSpec {
+  key: string;
+  label: string;
+  higherIsBetter: boolean;
+  /** Average across a slice of games. */
+  compute: (games: TeamPerformance[]) => number;
+  format: (value: number) => string;
+}
+
+const oneDp = (value: number) => value.toFixed(1);
+
+/**
+ * The metrics the benchmark panel compares. Every one is derived from the same
+ * per-game records the rest of the page uses, so the panel can never disagree
+ * with the game log sitting next to it.
+ */
+const TEAM_METRIC_SPECS: MetricSpec[] = [
+  {
+    key: "ppg",
+    label: "Points scored",
+    higherIsBetter: true,
+    compute: (g) => avg(g.map((p) => p.teamScore)),
+    format: oneDp,
+  },
+  {
+    key: "oppg",
+    label: "Points allowed",
+    // Lower is better — the flag that stops a good defence reading as a flaw.
+    higherIsBetter: false,
+    compute: (g) => avg(g.map((p) => p.oppScore)),
+    format: oneDp,
+  },
+  {
+    key: "diff",
+    label: "Point margin",
+    higherIsBetter: true,
+    compute: (g) => avg(g.map((p) => p.teamScore - p.oppScore)),
+    format: (v) => (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1)),
+  },
+  {
+    key: "winpct",
+    label: "Win %",
+    higherIsBetter: true,
+    compute: (g) => (g.length ? (g.filter((p) => p.won).length / g.length) * 100 : 0),
+    format: (v) => `${Math.round(v)}%`,
+  },
+  {
+    key: "yds",
+    label: "Yards / game",
+    higherIsBetter: true,
+    compute: (g) => avg(g.map((p) => Number(p.stats.YDS ?? 0))),
+    format: (v) => Math.round(v).toString(),
+  },
+  {
+    key: "to",
+    label: "Turnovers",
+    higherIsBetter: false,
+    compute: (g) => avg(g.map((p) => Number(p.stats.TO ?? 0))),
+    format: oneDp,
+  },
+];
+
+function avg(values: number[]): number {
+  if (!values.length) return 0;
+  return values.reduce((sum, v) => sum + v, 0) / values.length;
+}
+
+function sliceForWindow(
+  games: TeamPerformance[],
+  window: SplitWindow
+): TeamPerformance[] {
+  if (window === "season") return games;
+  const n = window === "L3" ? 3 : window === "L5" ? 5 : 10;
+  return games.slice(0, n);
+}
+
+/**
+ * Benchmarks a team against every other team in its league, per window.
+ *
+ * Percentile — not raw deviation — drives bar length. "+3 yards" and "+1 point"
+ * are not visually comparable quantities, so a deviation-scaled bar would make
+ * unlike metrics look alike. Percentile puts every row on one scale.
+ */
+export function getTeamBenchmarks(teamId: string): TeamBenchmarkSplit[] {
+  const profile = getTeamProfile(teamId);
+  if (!profile) return [];
+
+  const league = profile.team.league;
+  const leagueTeams = MOCK_TEAMS.filter((t) => t.league === league);
+  const perfsByTeam = new Map<string, TeamPerformance[]>(
+    leagueTeams.map((t) => [t.id, getTeamPerformances(t.id)])
+  );
+
+  const windows: SplitWindow[] = ["L3", "L5", "L10", "season"];
+
+  return windows.map((window) => {
+    const own = sliceForWindow(perfsByTeam.get(teamId) ?? [], window);
+
+    const metrics = TEAM_METRIC_SPECS.map((spec) => {
+      // Every team's value for this metric, so rank and average are real.
+      const leagueValues = leagueTeams.map((t) =>
+        spec.compute(sliceForWindow(perfsByTeam.get(t.id) ?? [], window))
+      );
+
+      const value = spec.compute(own);
+      const leagueAverage = avg(leagueValues);
+
+      // Rank 1 = best, respecting direction.
+      const sorted = [...leagueValues].sort((a, b) =>
+        spec.higherIsBetter ? b - a : a - b
+      );
+      const rank = sorted.findIndex((v) => v === value) + 1;
+
+      /*
+       * Mid-rank percentile: ties count as half.
+       *
+       * Counting only strictly-worse teams puts a team that sits exactly on the
+       * league average below the 50th percentile, so the bar would point the
+       * wrong way while the row reads "19.6 vs league average 19.6". Splitting
+       * ties is the standard fix and makes average land on average.
+       */
+      const beaten = leagueValues.filter((v) =>
+        spec.higherIsBetter ? value > v : value < v
+      ).length;
+      const tied = leagueValues.filter((v) => v === value).length - 1;
+      const percentile =
+        leagueValues.length > 1
+          ? ((beaten + tied / 2) / (leagueValues.length - 1)) * 100
+          : 50;
+
+      return {
+        key: spec.key,
+        label: spec.label,
+        value,
+        display: spec.format(value),
+        leagueAverage,
+        leagueAverageDisplay: spec.format(leagueAverage),
+        percentile: Math.max(0, Math.min(100, percentile)),
+        rank: rank > 0 ? rank : leagueValues.length,
+        teamsInLeague: leagueValues.length,
+        higherIsBetter: spec.higherIsBetter,
+      } satisfies BenchmarkedMetric;
+    });
+
+    return { window, games: own.length, metrics };
+  });
 }
 
 export function getTeamSplits(teamId: string): StatSplit[] {

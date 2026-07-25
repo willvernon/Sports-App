@@ -20,6 +20,7 @@ import type {
   Sportsbook,
   StatSplit,
   Team,
+  TeamBenchmarkSplit,
   TeamPerformance,
   TeamProfile,
   UserBet,
@@ -75,6 +76,8 @@ export interface SportsDataProvider {
   getTeamRoster(id: string): Promise<PlayerProfile[]>;
   getTeamPerformances(id: string): Promise<TeamPerformance[]>;
   getTeamSplits(id: string): Promise<StatSplit[]>;
+  /** Team stats measured against the rest of its league, per window. */
+  getTeamBenchmarks(id: string): Promise<TeamBenchmarkSplit[]>;
   getFantasyRoster(): Promise<FantasyPlayer[]>;
   search(params: SearchParams): Promise<SearchResult>;
   getPlayer(id: string): Promise<PlayerProfile | null>;

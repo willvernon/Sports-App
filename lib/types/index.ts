@@ -362,6 +362,49 @@ export interface PlayerSplits {
   splits: StatSplit[];
 }
 
+/* -------------------------------------------------------------------------- */
+/* League benchmarks                                                          */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * One stat, measured against the rest of the league.
+ *
+ * A raw number is unreadable on its own — "24.0 points per game" says nothing
+ * about whether that's good. Carrying the league average and a percentile turns
+ * every row into an answer instead of a lookup.
+ */
+export interface BenchmarkedMetric {
+  key: string;
+  label: string;
+  /** Numeric value, used for positioning. */
+  value: number;
+  /** Formatted value, used for display. */
+  display: string;
+  leagueAverage: number;
+  leagueAverageDisplay: string;
+  /**
+   * 0-100 against the league, where 100 is best. Already accounts for
+   * `higherIsBetter`, so bar length is directly comparable across metrics with
+   * completely different units.
+   */
+  percentile: number;
+  /** 1 = best in league. */
+  rank: number;
+  teamsInLeague: number;
+  /**
+   * False for metrics where lower is better (points allowed, turnovers).
+   * Without this a stingy defence renders as a weakness.
+   */
+  higherIsBetter: boolean;
+}
+
+export interface TeamBenchmarkSplit {
+  window: SplitWindow;
+  /** Games actually included — a team may have played fewer than the window. */
+  games: number;
+  metrics: BenchmarkedMetric[];
+}
+
 export interface FantasyWeekPoint {
   week: number;
   label: string;

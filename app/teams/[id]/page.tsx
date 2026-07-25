@@ -12,15 +12,18 @@ import { DashboardTabs } from "@/components/stats/DashboardTabs";
 import { StatStrip } from "@/components/stats/StatStrip";
 import { PerformanceList } from "@/components/stats/PerformanceList";
 import { SplitsTable } from "@/components/stats/SplitsTable";
+import { LeagueBenchmarkPanel } from "@/components/stats/LeagueBenchmarkPanel";
 import { CompareSheet } from "@/components/stats/CompareSheet";
 import {
   useTeam,
   useTeamPerformances,
+  useTeamBenchmarks,
   useTeamRoster,
   useTeamSplits,
 } from "@/lib/hooks/useTeam";
 import { useGames } from "@/lib/hooks/useGames";
 import { cn } from "@/lib/utils";
+import { teamCssColor, teamCssColorAlpha } from "@/lib/utils/teamColors";
 
 type Tab = "overview" | "schedule" | "roster" | "stats" | "history";
 
@@ -43,6 +46,8 @@ export default function TeamPage() {
   const { data: roster = [] } = useTeamRoster(id);
   const { data: performances = [] } = useTeamPerformances(id);
   const { data: splits = [] } = useTeamSplits(id);
+  const { data: benchmarks = [], isLoading: benchmarksLoading } =
+    useTeamBenchmarks(id);
   const { data: upcomingData } = useGames("all", "upcoming", "all", id);
   const { data: todayData } = useGames("all", "today", "all", id);
 
@@ -52,18 +57,24 @@ export default function TeamPage() {
     return [...today, ...upcoming];
   }, [todayData, upcomingData]);
 
+  /*
+   * Record and streak only.
+   *
+   * The season rate stats (PPG, opponent PPG, yards) used to live here too, but
+   * they're stored season aggregates while the benchmark panel computes its
+   * numbers from the same game log the rest of the page shows. The two
+   * disagreed on screen — 24.0 PPG in the strip beside 19.4 in the panel — and
+   * two different answers to one question is worse than one answer. The panel
+   * wins because it carries league context; this strip keeps the plain facts.
+   */
   const overviewMetrics = useMemo(() => {
     if (!profile) return [];
     const { seasonStats } = profile;
     return [
-      {
-        label: "Record",
-        value: `${seasonStats.wins}-${seasonStats.losses}`,
-      },
+      { label: "Record", value: `${seasonStats.wins}-${seasonStats.losses}` },
       ...(seasonStats.streak
         ? [{ label: "Streak", value: seasonStats.streak }]
         : []),
-      ...seasonStats.metrics,
     ];
   }, [profile]);
 
@@ -102,7 +113,23 @@ export default function TeamPage() {
           </div>
         ) : (
           <>
-            <header className="flex items-start gap-4">
+            {/* The team's own colour, so a Chiefs page reads red at a glance
+                and a Lakers page purple — identity you register before you
+                read a single word. */}
+            <header
+              className="flex items-start gap-4 rounded-2xl p-4"
+              style={{
+                background: `linear-gradient(135deg, ${teamCssColorAlpha(
+                  0.22,
+                  profile.team.color,
+                  profile.team.alternate_color
+                )}, transparent 70%)`,
+                borderLeft: `3px solid ${teamCssColor(
+                  profile.team.color,
+                  profile.team.alternate_color
+                )}`,
+              }}
+            >
               {profile.team.logo_url ? (
                 <Image
                   src={profile.team.logo_url}
@@ -141,6 +168,24 @@ export default function TeamPage() {
               </div>
             </header>
 
+            {/*
+              Two panes on desktop: the league comparison is pinned on the left
+              as the page's answer to "are they any good", while everything
+              else scrolls past it on the right. On mobile it simply stacks,
+              comparison first.
+            */}
+            <div className="gap-6 lg:grid lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">
+              <div className="space-y-3 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1">
+                <h2 className="px-1 text-sm font-semibold text-muted-foreground">
+                  vs league
+                </h2>
+                <LeagueBenchmarkPanel
+                  splits={benchmarks}
+                  isLoading={benchmarksLoading}
+                />
+              </div>
+
+              <div className="mt-6 space-y-4 lg:mt-0">
             {/* Season summary is never hidden behind a tab — it's the answer
                 to "how are they doing", which is why you opened the page. */}
             <StatStrip metrics={overviewMetrics} />
@@ -150,7 +195,7 @@ export default function TeamPage() {
               <DashboardTabs tabs={TABS} value={tab} onChange={setTab} />
             </div>
 
-            <div className="space-y-4 xl:grid xl:grid-cols-3 xl:items-start xl:gap-5 xl:space-y-0">
+            <div className="space-y-4 xl:grid xl:grid-cols-2 xl:items-start xl:gap-5 xl:space-y-0">
               <AdaptiveSection
                 id="overview"
                 activeId={tab}
@@ -293,6 +338,8 @@ export default function TeamPage() {
                 })}
               </div>
             </AdaptiveSection>
+                </div>
+              </div>
             </div>
 
             <CompareSheet
