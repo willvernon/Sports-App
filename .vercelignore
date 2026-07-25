@@ -1,0 +1,8 @@
+# Don't deploy these files
+*.md
+!README.md
+.env.example
+env.example
+STATUS.md
+SETUP.md
+
