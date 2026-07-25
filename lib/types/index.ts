@@ -64,6 +64,47 @@ export interface Team {
   updated_at: string;
 }
 
+/** Conditions at kickoff, shown at a glance on the game card. */
+export interface GameWeather {
+  temperature_f: number;
+  /** Short label, e.g. "Clear", "Light snow". */
+  condition: string;
+  /** Maps to an icon; keep the set small and legible at 14px. */
+  icon:
+    | "clear"
+    | "partly_cloudy"
+    | "cloudy"
+    | "rain"
+    | "snow"
+    | "wind"
+    | "fog"
+    | "indoor";
+  wind_mph?: number;
+  precipitation_chance?: number;
+  /** Domes and arenas: conditions are irrelevant, say so rather than guessing. */
+  is_indoor?: boolean;
+}
+
+/**
+ * Where the betting public is.
+ *
+ * No free API provides real bet%/money% splits — that's Action Network / VSiN
+ * territory. This shape is the slot for it: today `source: "implied"` carries
+ * win probability derived from the moneyline, which is real and free. When a
+ * paid feed is connected it fills the same fields with `source: "consensus"`
+ * and the UI needs no change.
+ */
+export interface BettingConsensus {
+  /** 0-100, home side. Away is the remainder. */
+  home_win_probability?: number;
+  /** 0-100, share of tickets on the home side. Paid feeds only. */
+  home_bet_percentage?: number;
+  /** 0-100, share of handle on the home side. Paid feeds only. */
+  home_money_percentage?: number;
+  source: "implied" | "consensus";
+  book?: string;
+}
+
 /** Highlighted event kinds shown as badges on game cards */
 export type GameSpecialType =
   | "playoffs"
@@ -96,10 +137,21 @@ export interface Game {
   venue_name?: string;
   venue_city?: string;
   broadcast?: string;
+  /** Streaming services, when they differ from the linear broadcast. */
+  streaming?: string[];
   odds_home_ml?: number;
   odds_away_ml?: number;
+  /** Spread applied to the HOME side: negative means home is favoured. */
   odds_spread?: number;
   odds_total?: number;
+  /** Records at kickoff, e.g. "11-3". Denormalized so cards need no extra fetch. */
+  home_record?: string;
+  away_record?: string;
+  /** Most recent results, newest last: "W" | "L" | "T". */
+  home_form?: string[];
+  away_form?: string[];
+  weather?: GameWeather;
+  consensus?: BettingConsensus;
   /** Playoffs, All-Star, championship, or NFL primetime/playoff round */
   special_type?: GameSpecialType;
   created_at: string;
@@ -167,6 +219,14 @@ export interface Profile {
   id: string;
   email?: string;
   favorite_teams?: string[];
+  /** Leagues the user follows — drives the "My leagues" landing scope. */
+  preferred_leagues?: League[];
+  /**
+   * Where the app opens. Together these express the four landing choices:
+   * a specific league, my teams, my leagues, or everything.
+   */
+  default_league?: League | "all";
+  default_filter?: GamesFilter;
   kalshi_api_key?: string;
   timezone?: string;
   created_at: string;
@@ -174,7 +234,8 @@ export interface Profile {
 }
 
 export type DateScope = "yesterday" | "today" | "upcoming";
-export type GamesFilter = "all" | "teams" | "watching";
+/** `leagues` restricts to `Profile.preferred_leagues`. */
+export type GamesFilter = "all" | "teams" | "leagues" | "watching";
 
 export interface FantasyPlayer {
   id: string;

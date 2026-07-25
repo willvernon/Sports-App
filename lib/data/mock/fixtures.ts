@@ -3,6 +3,7 @@ import type {
   Game,
   GameCompareStatRow,
   GameDetailResponse,
+  League,
   Team,
   UserBet,
 } from "@/lib/types";
@@ -440,7 +441,138 @@ export function buildMockGames(): Game[] {
       odds_total: 143.5,
       special_type: "championship",
     }),
-  ];
+  ].map(enrichGame);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Card enrichment                                                            */
+/* -------------------------------------------------------------------------- */
+/*
+ * Records, form, weather and streaming are derived rather than written into
+ * each of the seventeen game literals above — that keeps the fixtures readable
+ * and means a new game automatically gets a full card.
+ *
+ * Everything here is seeded off the game id, so a given game always shows the
+ * same numbers. Without that, every refetch would reshuffle the UI and any
+ * screenshot comparison would be noise.
+ */
+
+function seeded(seed: string): () => number {
+  let state = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    state ^= seed.charCodeAt(i);
+    state = Math.imul(state, 16777619);
+  }
+  return () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    state >>>= 0;
+    return state / 0xffffffff;
+  };
+}
+
+function pick<T>(random: () => number, items: readonly T[]): T {
+  return items[Math.floor(random() * items.length) % items.length];
+}
+
+function between(random: () => number, min: number, max: number): number {
+  return Math.floor(random() * (max - min + 1)) + min;
+}
+
+/** Venues that are domed or otherwise weather-proof. */
+const INDOOR_VENUES = new Set([
+  "Mercedes-Benz Stadium",
+  "AT&T Stadium",
+  "Ford Field",
+  "U.S. Bank Stadium",
+  "Caesars Superdome",
+  "Lucas Oil Stadium",
+  "State Farm Stadium",
+  "NRG Stadium",
+  "Allegiant Stadium",
+  "SoFi Stadium",
+]);
+
+const OUTDOOR_CONDITIONS: {
+  icon: NonNullable<Game["weather"]>["icon"];
+  condition: string;
+}[] = [
+  { icon: "clear", condition: "Clear" },
+  { icon: "partly_cloudy", condition: "Partly cloudy" },
+  { icon: "cloudy", condition: "Overcast" },
+  { icon: "rain", condition: "Light rain" },
+  { icon: "snow", condition: "Light snow" },
+  { icon: "wind", condition: "Windy" },
+];
+
+function buildWeather(g: Game, random: () => number): Game["weather"] {
+  // Basketball is always indoors; football depends on the venue.
+  const indoor =
+    g.league === "NBA" ||
+    g.league === "CBB" ||
+    (g.venue_name ? INDOOR_VENUES.has(g.venue_name) : false);
+
+  if (indoor) {
+    return {
+      temperature_f: 72,
+      condition: "Indoor",
+      icon: "indoor",
+      is_indoor: true,
+    };
+  }
+
+  const conditions = pick(random, OUTDOOR_CONDITIONS);
+  const temperature =
+    conditions.icon === "snow"
+      ? between(random, 18, 33)
+      : between(random, 34, 74);
+
+  return {
+    temperature_f: temperature,
+    condition: conditions.condition,
+    icon: conditions.icon,
+    wind_mph: between(random, 3, 24),
+    precipitation_chance:
+      conditions.icon === "rain" || conditions.icon === "snow"
+        ? between(random, 40, 90)
+        : between(random, 0, 20),
+  };
+}
+
+/** Streaming simulcasts, keyed off the linear broadcaster where one applies. */
+const SIMULCASTS: Record<string, string[]> = {
+  NBC: ["Peacock"],
+  CBS: ["Paramount+"],
+  ESPN: ["ESPN+"],
+  ABC: ["ESPN+"],
+  FOX: ["Fubo"],
+  TNT: ["Max"],
+};
+
+function buildForm(random: () => number): string[] {
+  return Array.from({ length: 5 }, () => (random() > 0.42 ? "W" : "L"));
+}
+
+function enrichGame(g: Game): Game {
+  const random = seeded(g.id);
+
+  const homeWins = between(random, 4, 13);
+  const homeLosses = between(random, 1, 9);
+  const awayWins = between(random, 4, 13);
+  const awayLosses = between(random, 1, 9);
+
+  const streaming = g.broadcast ? SIMULCASTS[g.broadcast] : undefined;
+
+  return {
+    ...g,
+    home_record: `${homeWins}-${homeLosses}`,
+    away_record: `${awayWins}-${awayLosses}`,
+    home_form: buildForm(random),
+    away_form: buildForm(random),
+    streaming,
+    weather: buildWeather(g, random),
+  };
 }
 
 export function buildMockFantasyRoster(): FantasyPlayer[] {
@@ -922,3 +1054,6 @@ export function buildSeedBets(games: Game[]): UserBet[] {
 }
 
 export const DEFAULT_FAVORITE_TEAMS = ["nfl-kc", "nfl-sf", "nba-lal", "nba-bos"];
+
+/** Leagues followed out of the box; drives the "My leagues" landing scope. */
+export const DEFAULT_PREFERRED_LEAGUES: League[] = ["NFL", "NBA"];

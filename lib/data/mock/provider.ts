@@ -7,6 +7,7 @@ import type {
 } from "@/lib/data/provider";
 import {
   DEFAULT_FAVORITE_TEAMS,
+  DEFAULT_PREFERRED_LEAGUES,
   MOCK_TEAMS,
   buildGameDetail,
   buildMockFantasyRoster,
@@ -93,11 +94,24 @@ function ensureWatchlist(): string[] {
 
 function ensureProfile(): Profile {
   const existing = readJson<Profile | null>("profile", null);
-  if (existing) return existing;
+  // Profiles stored before landing preferences existed lack these fields;
+  // fill them in rather than forcing the user to reset.
+  if (existing) {
+    return {
+      ...existing,
+      preferred_leagues: existing.preferred_leagues ?? DEFAULT_PREFERRED_LEAGUES,
+      default_league: existing.default_league ?? "all",
+      default_filter: existing.default_filter ?? "all",
+    };
+  }
+
   const stamp = new Date().toISOString();
   const profile: Profile = {
     id: "local",
     favorite_teams: DEFAULT_FAVORITE_TEAMS,
+    preferred_leagues: DEFAULT_PREFERRED_LEAGUES,
+    default_league: "all",
+    default_filter: "all",
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     created_at: stamp,
     updated_at: stamp,
@@ -145,6 +159,12 @@ export const mockProvider: SportsDataProvider = {
         games = games.filter(
           (g) => favs.has(g.home_team_id) || favs.has(g.away_team_id)
         );
+      } else if (filter === "leagues") {
+        const leagues = new Set(profile.preferred_leagues ?? []);
+        // An empty preference means "no opinion", not "show nothing".
+        if (leagues.size > 0) {
+          games = games.filter((g) => leagues.has(g.league));
+        }
       } else if (filter === "watching") {
         const set = new Set(watchlist);
         games = games.filter((g) => set.has(g.id));

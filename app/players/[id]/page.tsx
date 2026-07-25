@@ -5,8 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ChevronLeft, ArrowLeftRight } from "lucide-react";
-import { Header } from "@/components/layout/Header";
-import { BottomNav } from "@/components/layout/BottomNav";
+import { AppShell } from "@/components/layout/AppShell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardTabs } from "@/components/stats/DashboardTabs";
 import { StatStrip } from "@/components/stats/StatStrip";
@@ -68,10 +67,7 @@ export default function PlayerPage() {
   }, [player, fantasy]);
 
   return (
-    <div className="min-h-screen bg-background pb-20 md:pb-0">
-      <Header />
-
-      <main className="container max-w-2xl space-y-4 px-4 py-4 md:px-6 md:py-6">
+    <AppShell width="reading" className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
@@ -220,9 +216,6 @@ export default function PlayerPage() {
             />
           </>
         )}
-      </main>
-
-      <BottomNav />
-    </div>
+      </AppShell>
   );
 }

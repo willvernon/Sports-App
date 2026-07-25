@@ -4,8 +4,7 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Search as SearchIcon } from "lucide-react";
-import { Header } from "@/components/layout/Header";
-import { BottomNav } from "@/components/layout/BottomNav";
+import { AppShell } from "@/components/layout/AppShell";
 import { Input } from "@/components/ui/input";
 import { usePlayerSearch } from "@/lib/hooks/usePlayer";
 import { cn } from "@/lib/utils";
@@ -29,10 +28,7 @@ export default function SearchPage() {
   }, [q, tab]);
 
   return (
-    <div className="min-h-screen bg-background pb-20 md:pb-0">
-      <Header />
-
-      <main className="container max-w-2xl space-y-4 px-4 py-4 md:px-6 md:py-6">
+    <AppShell width="reading" className="space-y-4">
         <h1 className="text-2xl font-bold tracking-tight">Search</h1>
 
         <div className="relative">
@@ -140,9 +136,6 @@ export default function SearchPage() {
               ))
             ))}
         </div>
-      </main>
-
-      <BottomNav />
-    </div>
+      </AppShell>
   );
 }

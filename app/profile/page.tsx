@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Header } from "@/components/layout/Header";
-import { BottomNav } from "@/components/layout/BottomNav";
+import { AppShell } from "@/components/layout/AppShell";
 import { FavoriteTeamsSheet } from "@/components/profile/FavoriteTeamsSheet";
+import { OpeningViewSettings } from "@/components/profile/OpeningViewSettings";
 import { useProfile } from "@/lib/hooks/useProfile";
 import { US_TIMEZONES } from "@/lib/utils/date";
 import { User, Heart, ChevronRight, Clock } from "lucide-react";
@@ -30,10 +30,8 @@ export default function ProfilePage() {
     currentTimezone;
 
   return (
-    <div className="min-h-screen bg-background pb-20 md:pb-0">
-      <Header />
-
-      <main className="container max-w-3xl px-4 py-6 md:px-6 md:py-8">
+    <>
+      <AppShell width="wide" className="max-w-3xl">
         <h1 className="mb-6 text-2xl font-bold md:text-3xl">Profile</h1>
 
         <div className="space-y-4">
@@ -50,6 +48,12 @@ export default function ProfilePage() {
               </div>
             </div>
           </div>
+
+          <OpeningViewSettings
+            profile={profile}
+            onChange={(updates) => void updateProfile(updates)}
+            disabled={loading}
+          />
 
           <div className="divide-y divide-white/10 overflow-hidden rounded-2xl bg-white/[0.05]">
             <button
@@ -87,9 +91,7 @@ export default function ProfilePage() {
             </button>
           </div>
         </div>
-      </main>
-
-      <BottomNav />
+      </AppShell>
 
       <FavoriteTeamsSheet
         open={showFavoriteTeams}
@@ -124,6 +126,6 @@ export default function ProfilePage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

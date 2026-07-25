@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Header } from "@/components/layout/Header";
-import { BottomNav } from "@/components/layout/BottomNav";
+import { AppShell } from "@/components/layout/AppShell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EditBetSheet } from "@/components/bets/EditBetSheet";
@@ -85,10 +84,8 @@ export default function BetsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-20 md:pb-0">
-      <Header />
-
-      <main className="container max-w-5xl px-4 py-6 md:px-6 md:py-8">
+    <>
+      <AppShell width="wide">
         <h1 className="mb-6 text-2xl font-bold md:text-3xl">My Bets</h1>
 
         {/* Summary Cards */}
@@ -357,9 +354,7 @@ export default function BetsPage() {
             })}
           </div>
         )}
-      </main>
-
-      <BottomNav />
+      </AppShell>
 
       {/* Edit Bet Sheet */}
       <EditBetSheet
@@ -406,6 +401,6 @@ export default function BetsPage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
