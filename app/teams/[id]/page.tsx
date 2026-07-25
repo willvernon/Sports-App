@@ -13,11 +13,13 @@ import { StatStrip } from "@/components/stats/StatStrip";
 import { PerformanceList } from "@/components/stats/PerformanceList";
 import { SplitsTable } from "@/components/stats/SplitsTable";
 import { LeagueBenchmarkPanel } from "@/components/stats/LeagueBenchmarkPanel";
+import { PlayerAveragesTable } from "@/components/stats/PlayerAveragesTable";
 import { CompareSheet } from "@/components/stats/CompareSheet";
 import {
   useTeam,
   useTeamPerformances,
   useTeamBenchmarks,
+  useTeamPlayerAverages,
   useTeamRoster,
   useTeamSplits,
 } from "@/lib/hooks/useTeam";
@@ -48,6 +50,8 @@ export default function TeamPage() {
   const { data: splits = [] } = useTeamSplits(id);
   const { data: benchmarks = [], isLoading: benchmarksLoading } =
     useTeamBenchmarks(id);
+  const { data: playerAverages = [], isLoading: playerAveragesLoading } =
+    useTeamPlayerAverages(id);
   const { data: upcomingData } = useGames("all", "upcoming", "all", id);
   const { data: todayData } = useGames("all", "today", "all", id);
 
@@ -168,34 +172,35 @@ export default function TeamPage() {
               </div>
             </header>
 
-            {/*
-              Two panes on desktop: the league comparison is pinned on the left
-              as the page's answer to "are they any good", while everything
-              else scrolls past it on the right. On mobile it simply stacks,
-              comparison first.
-            */}
-            <div className="gap-6 lg:grid lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">
-              <div className="space-y-3 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1">
-                <h2 className="px-1 text-sm font-semibold text-muted-foreground">
-                  vs league
-                </h2>
-                <LeagueBenchmarkPanel
-                  splits={benchmarks}
-                  isLoading={benchmarksLoading}
-                />
-              </div>
-
-              <div className="mt-6 space-y-4 lg:mt-0">
-            {/* Season summary is never hidden behind a tab — it's the answer
-                to "how are they doing", which is why you opened the page. */}
+            {/* Record and streak — the plain facts, never behind a tab. */}
             <StatStrip metrics={overviewMetrics} />
+
+            {/*
+              Offence and defence lead the page. "How do they actually play"
+              is the question a team page exists to answer, so it sits above
+              everything else rather than behind a tab or a scroll.
+            */}
+            <LeagueBenchmarkPanel
+              splits={benchmarks}
+              isLoading={benchmarksLoading}
+            />
+
+            <section aria-label="Player averages">
+              <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">
+                Player game averages
+              </h2>
+              <PlayerAveragesTable
+                groups={playerAverages}
+                isLoading={playerAveragesLoading}
+              />
+            </section>
 
             {/* Tabs are a small-screen affordance only; see AdaptiveSection. */}
             <div className="xl:hidden">
               <DashboardTabs tabs={TABS} value={tab} onChange={setTab} />
             </div>
 
-            <div className="space-y-4 xl:grid xl:grid-cols-2 xl:items-start xl:gap-5 xl:space-y-0">
+            <div className="space-y-4 xl:grid xl:grid-cols-3 xl:items-start xl:gap-5 xl:space-y-0">
               <AdaptiveSection
                 id="overview"
                 activeId={tab}
@@ -283,8 +288,13 @@ export default function TeamPage() {
                           {p.name}
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          #{p.jersey ?? "—"} · {p.seasonStats.metrics[0]?.label}{" "}
-                          {p.seasonStats.metrics[0]?.value}
+                          {/* Generated depth players carry no season metrics,
+                              so fall back to the jersey alone rather than
+                              rendering a dangling separator. */}
+                          {`#${p.jersey ?? "—"}`}
+                          {p.seasonStats.metrics[0]
+                            ? ` · ${p.seasonStats.metrics[0].label} ${p.seasonStats.metrics[0].value}`
+                            : ""}
                         </div>
                       </div>
                     </Link>
@@ -297,7 +307,6 @@ export default function TeamPage() {
               id="stats"
               activeId={tab}
               title="Splits"
-              className="xl:col-span-2"
             >
               <SplitsTable splits={splits} />
             </AdaptiveSection>
@@ -338,8 +347,6 @@ export default function TeamPage() {
                 })}
               </div>
             </AdaptiveSection>
-                </div>
-              </div>
             </div>
 
             <CompareSheet

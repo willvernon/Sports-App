@@ -9,6 +9,7 @@ import type {
   GameDetailResponse,
   GamesFilter,
   League,
+  PlayerAverageGroup,
   PlayerCareerSeason,
   PlayerPerformance,
   PlayerProfile,
@@ -78,6 +79,8 @@ export interface SportsDataProvider {
   getTeamSplits(id: string): Promise<StatSplit[]>;
   /** Team stats measured against the rest of its league, per window. */
   getTeamBenchmarks(id: string): Promise<TeamBenchmarkSplit[]>;
+  /** Roster per-game averages, grouped by position. */
+  getTeamPlayerAverages(id: string): Promise<PlayerAverageGroup[]>;
   getFantasyRoster(): Promise<FantasyPlayer[]>;
   search(params: SearchParams): Promise<SearchResult>;
   getPlayer(id: string): Promise<PlayerProfile | null>;

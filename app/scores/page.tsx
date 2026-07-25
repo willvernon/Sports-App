@@ -154,6 +154,16 @@ function ScoresContent() {
   return (
     <>
       <AppShell width="feed">
+        {/*
+          Fantasy sits directly under the nav, above the league chips — it's a
+          glanceable strip rather than a section, so it reads as part of the
+          header furniture instead of competing with the slate for the first
+          screen.
+        */}
+        <div className="mb-4">
+          <FantasyBin players={fantasyPlayers ?? []} isLoading={fantasyLoading} />
+        </div>
+
         {teamId && (
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -247,10 +257,6 @@ function ScoresContent() {
           */}
           <aside className="mt-6 min-w-0 space-y-4 xl:sticky xl:top-24 xl:mt-0 xl:overflow-hidden">
             {activeBets.length > 0 && <BetCarousel bets={activeBets} />}
-            <FantasyBin
-              players={fantasyPlayers ?? []}
-              isLoading={fantasyLoading}
-            />
           </aside>
         </div>
       </AppShell>

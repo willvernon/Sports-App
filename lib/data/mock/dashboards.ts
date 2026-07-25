@@ -11,6 +11,8 @@ import type {
   FantasyWeekPoint,
   League,
   TeamBenchmarkSplit,
+  PlayerAverageGroup,
+  PlayerAverageRow,
   PlayerCareerSeason,
   PlayerPerformance,
   PlayerProfile,
@@ -164,7 +166,7 @@ function generatePerformance(
 
 /** Merge curated performances with generated game log to reach ~12 games */
 export function getExpandedPerformances(playerId: string): PlayerPerformance[] {
-  const player = getPlayerById(playerId);
+  const player = resolvePlayer(playerId);
   if (!player) return [];
 
   const curated = getPerformancesForPlayer(playerId);
@@ -279,7 +281,7 @@ function buildSplitRows(
 }
 
 export function getPlayerSplits(playerId: string): PlayerSplits | null {
-  const player = getPlayerById(playerId);
+  const player = resolvePlayer(playerId);
   if (!player) return null;
   const all = getExpandedPerformances(playerId);
   const windows: SplitWindow[] = ["L3", "L5", "L10", "season"];
@@ -302,7 +304,7 @@ export function getPlayerSplits(playerId: string): PlayerSplits | null {
 }
 
 export function getPlayerFantasy(playerId: string): FantasySeasonSummary | null {
-  const player = getPlayerById(playerId);
+  const player = resolvePlayer(playerId);
   if (!player) return null;
   const perfs = getExpandedPerformances(playerId);
   const weekly: FantasyWeekPoint[] = perfs
@@ -343,7 +345,7 @@ export function getPlayerFantasy(playerId: string): FantasySeasonSummary | null 
 }
 
 export function getPlayerCareer(playerId: string): PlayerCareerSeason[] {
-  const player = getPlayerById(playerId);
+  const player = resolvePlayer(playerId);
   if (!player) return [];
 
   return PRIOR_SEASONS.map((season, idx) => {
@@ -415,8 +417,82 @@ export function getTeamProfile(teamId: string): TeamProfile | null {
   };
 }
 
+/* -------------------------------------------------------------------------- */
+/* Roster depth                                                               */
+/* -------------------------------------------------------------------------- */
+/*
+ * The curated catalogue holds 18 players across 36 teams — one to three each,
+ * which is fine for a fantasy strip but leaves a team page showing a two-man
+ * roster and a player-averages table with a single row. These fill each roster
+ * out to a believable depth chart so the page can actually be judged.
+ *
+ * Generated deterministically from the team id and slot, so a given team always
+ * has the same players and their averages never reshuffle.
+ */
+
+const FIRST_NAMES = ["Marcus", "Devin", "Cole", "Jaylen", "Trey", "Andre", "Malik", "Evan", "Chris", "Tyler", "Isaiah", "Brandon"];
+const LAST_NAMES = ["Reed", "Barnes", "Ellis", "Nolan", "Vance", "Pierce", "Hayes", "Quinn", "Sutton", "Grant", "Boyd", "Marsh"];
+
+const FOOTBALL_SLOTS = ["QB", "RB", "RB", "WR", "WR", "WR", "TE"];
+const HOOPS_SLOTS = ["PG", "SG", "SF", "PF", "C", "G", "F"];
+
+function syntheticPlayer(team: Team, position: string, slot: number): PlayerProfile {
+  const seed = hash(`${team.id}-${position}-${slot}`);
+  // Hash the surname off a different string rather than shifting the same
+  // seed: adjacent slots produce near-identical seeds, so a bit-shift gave
+  // every receiver on a roster the same last name.
+  const lastSeed = hash(`${position}-${slot}-${team.id}-surname`);
+  const name = `${FIRST_NAMES[seed % FIRST_NAMES.length]} ${
+    LAST_NAMES[lastSeed % LAST_NAMES.length]
+  }`;
+
+  return {
+    id: `syn-${team.id}-${position}-${slot}`,
+    name,
+    shortName: `${name[0]}. ${name.split(" ")[1]}`,
+    position,
+    league: team.league,
+    teamId: team.id,
+    teamAbbr: team.abbreviation,
+    teamLogo: team.logo_url,
+    jersey: String(seeded(seed, 1, 89)),
+    seasonStats: { gamesPlayed: 12, metrics: [] },
+  };
+}
+
+/** Built once at module load so ids are stable across every lookup. */
+const SYNTHETIC_PLAYERS: PlayerProfile[] = MOCK_TEAMS.flatMap((team) => {
+  const curated = MOCK_PLAYERS.filter((p) => p.teamId === team.id);
+  const slots = isHoops(team.league) ? HOOPS_SLOTS : FOOTBALL_SLOTS;
+
+  // Only fill positions the curated roster is short on, so real players keep
+  // their spot at the top of the depth chart.
+  const taken = new Map<string, number>();
+  for (const player of curated) {
+    taken.set(player.position, (taken.get(player.position) ?? 0) + 1);
+  }
+
+  return slots.flatMap((position, index) => {
+    const used = taken.get(position) ?? 0;
+    if (used > 0) {
+      taken.set(position, used - 1);
+      return [];
+    }
+    return [syntheticPlayer(team, position, index)];
+  });
+});
+
+const SYNTHETIC_BY_ID = new Map(SYNTHETIC_PLAYERS.map((p) => [p.id, p]));
+
+/** Curated players first, then generated depth. */
+export function resolvePlayer(id: string): PlayerProfile | null {
+  return getPlayerById(id) ?? SYNTHETIC_BY_ID.get(id) ?? null;
+}
+
 export function getTeamRoster(teamId: string): PlayerProfile[] {
-  return MOCK_PLAYERS.filter((p) => p.teamId === teamId).sort((a, b) =>
+  const curated = MOCK_PLAYERS.filter((p) => p.teamId === teamId);
+  const generated = SYNTHETIC_PLAYERS.filter((p) => p.teamId === teamId);
+  return [...curated, ...generated].sort((a, b) =>
     a.position.localeCompare(b.position)
   );
 }
@@ -452,8 +528,7 @@ export function getTeamPerformances(teamId: string): TeamPerformance[] {
         PTS: teamScore,
         OPP: oppScore,
         DIFF: teamScore - oppScore,
-        YDS: teamYards(g.id, teamId, team.league),
-        TO: teamTurnovers(g.id, teamId),
+        ...teamBoxScore(g.id, teamId, team.league),
       },
     } satisfies TeamPerformance;
   });
@@ -484,8 +559,7 @@ export function getTeamPerformances(teamId: string): TeamPerformance[] {
         PTS: ts,
         OPP: os,
         DIFF: ts - os,
-        YDS: teamYards(`gen-${i}`, teamId, team.league),
-        TO: teamTurnovers(`gen-${i}`, teamId),
+        ...teamBoxScore(`gen-${i}`, teamId, team.league),
       },
     };
   });
@@ -499,22 +573,66 @@ export function getTeamPerformances(teamId: string): TeamPerformance[] {
 /* League benchmarks                                                          */
 /* -------------------------------------------------------------------------- */
 
-/** Deterministic per-game yardage, scaled to the sport. */
-function teamYards(gameKey: string, teamId: string, league: League): number {
-  const seed = hash(`${gameKey}-${teamId}-yds`);
-  return league === "NBA" || league === "CBB"
-    ? seeded(seed, 88, 124)
-    : seeded(seed, 210, 470);
+function isHoops(league: League): boolean {
+  return league === "NBA" || league === "CBB";
 }
 
-/** Deterministic per-game giveaways. */
-function teamTurnovers(gameKey: string, teamId: string): number {
-  return seeded(hash(`${gameKey}-${teamId}-to`), 0, 4);
+/**
+ * Deterministic per-game team box score.
+ *
+ * Seeded off the game and team, so a given matchup always produces the same
+ * line and the benchmark panel never reshuffles between renders. Football and
+ * basketball get genuinely different stat sets — an NBA team should never be
+ * asked about rushing yards.
+ */
+function teamBoxScore(
+  gameKey: string,
+  teamId: string,
+  league: League
+): Record<string, number> {
+  const s = (salt: string, min: number, max: number) =>
+    seeded(hash(`${gameKey}-${teamId}-${salt}`), min, max);
+
+  if (isHoops(league)) {
+    return {
+      FG_PCT: s("fg", 41, 53),
+      TP_PCT: s("3p", 29, 42),
+      REB: s("reb", 34, 52),
+      AST: s("ast", 18, 33),
+      TO: s("to", 8, 18),
+      OPP_FG_PCT: s("ofg", 41, 53),
+      STL: s("stl", 4, 12),
+      BLK: s("blk", 2, 8),
+      OPP_REB: s("oreb", 34, 52),
+    };
+  }
+
+  const passYds = s("pass", 120, 340);
+  const rushYds = s("rush", 45, 190);
+  return {
+    PASS_YDS: passYds,
+    RUSH_YDS: rushYds,
+    YDS: passYds + rushYds,
+    PLAYS: s("plays", 52, 78),
+    TOP: s("top", 1500, 2100), // seconds of possession
+    TO: s("to", 0, 4),
+    SACKS: s("sacks", 0, 6),
+    TAKEAWAYS: s("takeaways", 0, 4),
+    OPP_PASS_YDS: s("opass", 120, 340),
+    OPP_RUSH_YDS: s("orush", 45, 190),
+    OPP_TD: s("otd", 1, 5),
+  };
 }
+
+/** Which half of the ball a metric describes. */
+export type MetricGroup = "offense" | "defense";
 
 interface MetricSpec {
   key: string;
   label: string;
+  /** Dense header used in the compact grid. */
+  short: string;
+  group: MetricGroup;
   higherIsBetter: boolean;
   /** Average across a slice of games. */
   compute: (games: TeamPerformance[]) => number;
@@ -522,57 +640,65 @@ interface MetricSpec {
 }
 
 const oneDp = (value: number) => value.toFixed(1);
+const whole = (value: number) => Math.round(value).toString();
+const stat = (key: string) => (g: TeamPerformance[]) =>
+  avg(g.map((p) => Number(p.stats[key] ?? 0)));
 
-/**
- * The metrics the benchmark panel compares. Every one is derived from the same
- * per-game records the rest of the page uses, so the panel can never disagree
- * with the game log sitting next to it.
- */
-const TEAM_METRIC_SPECS: MetricSpec[] = [
+/** mm:ss from seconds — time of possession reads wrong as a decimal. */
+function clock(seconds: number): string {
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+const FOOTBALL_SPECS: MetricSpec[] = [
+  { key: "ppg", label: "Points / game", short: "PPG", group: "offense", higherIsBetter: true, compute: (g) => avg(g.map((p) => p.teamScore)), format: oneDp },
+  { key: "pyds", label: "Passing yards", short: "PYDS", group: "offense", higherIsBetter: true, compute: stat("PASS_YDS"), format: whole },
+  { key: "ruyds", label: "Rushing yards", short: "RUYDS", group: "offense", higherIsBetter: true, compute: stat("RUSH_YDS"), format: whole },
+  { key: "top", label: "Time of possession", short: "TOP", group: "offense", higherIsBetter: true, compute: stat("TOP"), format: clock },
   {
-    key: "ppg",
-    label: "Points scored",
+    key: "ypp",
+    label: "Yards per play",
+    short: "YPP",
+    group: "offense",
     higherIsBetter: true,
-    compute: (g) => avg(g.map((p) => p.teamScore)),
-    format: oneDp,
+    // Ratio of averages, not the average of per-game ratios — a low-play game
+    // would otherwise carry the same weight as a long one.
+    compute: (g) => {
+      const yds = avg(g.map((p) => Number(p.stats.YDS ?? 0)));
+      const plays = avg(g.map((p) => Number(p.stats.PLAYS ?? 0)));
+      return plays > 0 ? yds / plays : 0;
+    },
+    format: (v) => v.toFixed(2),
   },
-  {
-    key: "oppg",
-    label: "Points allowed",
-    // Lower is better — the flag that stops a good defence reading as a flaw.
-    higherIsBetter: false,
-    compute: (g) => avg(g.map((p) => p.oppScore)),
-    format: oneDp,
-  },
-  {
-    key: "diff",
-    label: "Point margin",
-    higherIsBetter: true,
-    compute: (g) => avg(g.map((p) => p.teamScore - p.oppScore)),
-    format: (v) => (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1)),
-  },
-  {
-    key: "winpct",
-    label: "Win %",
-    higherIsBetter: true,
-    compute: (g) => (g.length ? (g.filter((p) => p.won).length / g.length) * 100 : 0),
-    format: (v) => `${Math.round(v)}%`,
-  },
-  {
-    key: "yds",
-    label: "Yards / game",
-    higherIsBetter: true,
-    compute: (g) => avg(g.map((p) => Number(p.stats.YDS ?? 0))),
-    format: (v) => Math.round(v).toString(),
-  },
-  {
-    key: "to",
-    label: "Turnovers",
-    higherIsBetter: false,
-    compute: (g) => avg(g.map((p) => Number(p.stats.TO ?? 0))),
-    format: oneDp,
-  },
+  { key: "to", label: "Turnovers", short: "TO", group: "offense", higherIsBetter: false, compute: stat("TO"), format: oneDp },
+
+  { key: "oppg", label: "Points allowed", short: "OPPG", group: "defense", higherIsBetter: false, compute: (g) => avg(g.map((p) => p.oppScore)), format: oneDp },
+  { key: "opyds", label: "Pass yards allowed", short: "OPYDS", group: "defense", higherIsBetter: false, compute: stat("OPP_PASS_YDS"), format: whole },
+  { key: "oruyds", label: "Rush yards allowed", short: "ORUYDS", group: "defense", higherIsBetter: false, compute: stat("OPP_RUSH_YDS"), format: whole },
+  { key: "otd", label: "TDs allowed", short: "OTD", group: "defense", higherIsBetter: false, compute: stat("OPP_TD"), format: oneDp },
+  { key: "sacks", label: "Sacks", short: "SACKS", group: "defense", higherIsBetter: true, compute: stat("SACKS"), format: oneDp },
+  { key: "takeaways", label: "Takeaways", short: "TAKE", group: "defense", higherIsBetter: true, compute: stat("TAKEAWAYS"), format: oneDp },
 ];
+
+const HOOPS_SPECS: MetricSpec[] = [
+  { key: "ppg", label: "Points / game", short: "PPG", group: "offense", higherIsBetter: true, compute: (g) => avg(g.map((p) => p.teamScore)), format: oneDp },
+  { key: "fg", label: "Field goal %", short: "FG%", group: "offense", higherIsBetter: true, compute: stat("FG_PCT"), format: (v) => `${v.toFixed(1)}%` },
+  { key: "tp", label: "Three point %", short: "3P%", group: "offense", higherIsBetter: true, compute: stat("TP_PCT"), format: (v) => `${v.toFixed(1)}%` },
+  { key: "reb", label: "Rebounds", short: "REB", group: "offense", higherIsBetter: true, compute: stat("REB"), format: oneDp },
+  { key: "ast", label: "Assists", short: "AST", group: "offense", higherIsBetter: true, compute: stat("AST"), format: oneDp },
+  { key: "to", label: "Turnovers", short: "TO", group: "offense", higherIsBetter: false, compute: stat("TO"), format: oneDp },
+
+  { key: "oppg", label: "Points allowed", short: "OPPG", group: "defense", higherIsBetter: false, compute: (g) => avg(g.map((p) => p.oppScore)), format: oneDp },
+  { key: "ofg", label: "Opp field goal %", short: "OFG%", group: "defense", higherIsBetter: false, compute: stat("OPP_FG_PCT"), format: (v) => `${v.toFixed(1)}%` },
+  { key: "oreb", label: "Opp rebounds", short: "OREB", group: "defense", higherIsBetter: false, compute: stat("OPP_REB"), format: oneDp },
+  { key: "stl", label: "Steals", short: "STL", group: "defense", higherIsBetter: true, compute: stat("STL"), format: oneDp },
+  { key: "blk", label: "Blocks", short: "BLK", group: "defense", higherIsBetter: true, compute: stat("BLK"), format: oneDp },
+  { key: "margin", label: "Point margin", short: "DIFF", group: "defense", higherIsBetter: true, compute: (g) => avg(g.map((p) => p.teamScore - p.oppScore)), format: (v) => (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1)) },
+];
+
+function metricSpecsFor(league: League): MetricSpec[] {
+  return isHoops(league) ? HOOPS_SPECS : FOOTBALL_SPECS;
+}
 
 function avg(values: number[]): number {
   if (!values.length) return 0;
@@ -610,7 +736,7 @@ export function getTeamBenchmarks(teamId: string): TeamBenchmarkSplit[] {
   return windows.map((window) => {
     const own = sliceForWindow(perfsByTeam.get(teamId) ?? [], window);
 
-    const metrics = TEAM_METRIC_SPECS.map((spec) => {
+    const metrics = metricSpecsFor(league).map((spec) => {
       // Every team's value for this metric, so rank and average are real.
       const leagueValues = leagueTeams.map((t) =>
         spec.compute(sliceForWindow(perfsByTeam.get(t.id) ?? [], window))
@@ -645,6 +771,8 @@ export function getTeamBenchmarks(teamId: string): TeamBenchmarkSplit[] {
       return {
         key: spec.key,
         label: spec.label,
+        short: spec.short,
+        group: spec.group,
         value,
         display: spec.format(value),
         leagueAverage,
@@ -658,6 +786,180 @@ export function getTeamBenchmarks(teamId: string): TeamBenchmarkSplit[] {
 
     return { window, games: own.length, metrics };
   });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Player averages                                                            */
+/* -------------------------------------------------------------------------- */
+
+interface AverageColumn {
+  key: string;
+  label: string;
+  full: string;
+  /** Derived from several stats rather than a single key. */
+  derive?: (perfs: PlayerPerformance[]) => string;
+  digits?: number;
+}
+
+interface GroupSpec {
+  group: string;
+  positions: string[];
+  columns: AverageColumn[];
+}
+
+function num(perfs: PlayerPerformance[], key: string): number | null {
+  const values = perfs
+    .map((p) => Number(p.stats[key]))
+    .filter((v) => Number.isFinite(v));
+  if (!values.length) return null;
+  return values.reduce((a, b) => a + b, 0) / values.length;
+}
+
+const FOOTBALL_GROUPS: GroupSpec[] = [
+  {
+    group: "Passing",
+    positions: ["QB"],
+    columns: [
+      {
+        key: "CMP_ATT",
+        label: "C/ATT",
+        full: "Completions per attempt",
+        // A ratio of two averages; averaging "16/28" strings is meaningless.
+        derive: (p) => {
+          const cmp = num(p, "CMP");
+          const att = num(p, "ATT");
+          return cmp === null || att === null
+            ? "—"
+            : `${cmp.toFixed(1)}/${att.toFixed(1)}`;
+        },
+      },
+      { key: "YDS", label: "PYDS", full: "Passing yards per game", digits: 1 },
+      { key: "TD", label: "TD", full: "Passing touchdowns per game", digits: 1 },
+      { key: "INT", label: "INT", full: "Interceptions per game", digits: 1 },
+      {
+        key: "CMP_PCT",
+        label: "CMP%",
+        full: "Completion percentage",
+        derive: (p) => {
+          const cmp = num(p, "CMP");
+          const att = num(p, "ATT");
+          return cmp === null || att === null || att === 0
+            ? "—"
+            : `${((cmp / att) * 100).toFixed(1)}%`;
+        },
+      },
+    ],
+  },
+  {
+    group: "Rushing",
+    positions: ["RB"],
+    columns: [
+      { key: "CAR", label: "CAR", full: "Carries per game", digits: 1 },
+      { key: "RUSH_YDS", label: "RUYDS", full: "Rushing yards per game", digits: 1 },
+      {
+        key: "YPC",
+        label: "YPC",
+        full: "Yards per carry",
+        derive: (p) => {
+          const yds = num(p, "RUSH_YDS");
+          const car = num(p, "CAR");
+          return yds === null || car === null || car === 0
+            ? "—"
+            : (yds / car).toFixed(1);
+        },
+      },
+      { key: "RUSH_TD", label: "TD", full: "Rushing touchdowns per game", digits: 1 },
+      { key: "REC_YDS", label: "RECYDS", full: "Receiving yards per game", digits: 1 },
+    ],
+  },
+  {
+    group: "Receiving",
+    positions: ["WR", "TE"],
+    columns: [
+      { key: "REC", label: "REC", full: "Receptions per game", digits: 1 },
+      { key: "TGT", label: "TGT", full: "Targets per game", digits: 1 },
+      { key: "REC_YDS", label: "YDS", full: "Receiving yards per game", digits: 1 },
+      {
+        key: "YPR",
+        label: "YPR",
+        full: "Yards per reception",
+        derive: (p) => {
+          const yds = num(p, "REC_YDS");
+          const rec = num(p, "REC");
+          return yds === null || rec === null || rec === 0
+            ? "—"
+            : (yds / rec).toFixed(1);
+        },
+      },
+      { key: "REC_TD", label: "TD", full: "Receiving touchdowns per game", digits: 1 },
+    ],
+  },
+];
+
+const HOOPS_GROUPS: GroupSpec[] = [
+  {
+    group: "Scoring",
+    positions: [],
+    columns: [
+      { key: "MIN", label: "MIN", full: "Minutes per game", digits: 1 },
+      { key: "PTS", label: "PTS", full: "Points per game", digits: 1 },
+      { key: "REB", label: "REB", full: "Rebounds per game", digits: 1 },
+      { key: "AST", label: "AST", full: "Assists per game", digits: 1 },
+    ],
+  },
+];
+
+/**
+ * Season per-game averages for a team's roster, grouped by position.
+ *
+ * Averaged from each player's game log — the same records the player pages
+ * render — rather than from stored season totals, so the table always agrees
+ * with the games it's summarising.
+ */
+export function getTeamPlayerAverages(teamId: string): PlayerAverageGroup[] {
+  const profile = getTeamProfile(teamId);
+  if (!profile) return [];
+
+  const roster = getTeamRoster(teamId);
+  const specs = isHoops(profile.team.league) ? HOOPS_GROUPS : FOOTBALL_GROUPS;
+
+  return specs
+    .map((spec) => {
+      const members = spec.positions.length
+        ? roster.filter((p) => spec.positions.includes(p.position))
+        : roster;
+
+      const rows = members
+        .map((player): PlayerAverageRow | null => {
+          const perfs = getExpandedPerformances(player.id);
+          if (!perfs.length) return null;
+
+          return {
+            playerId: player.id,
+            name: player.name,
+            shortName: player.shortName,
+            position: player.position,
+            jersey: player.jersey,
+            gamesPlayed: perfs.length,
+            values: spec.columns.map((col) => {
+              if (col.derive) return col.derive(perfs);
+              const value = num(perfs, col.key);
+              return value === null ? "—" : value.toFixed(col.digits ?? 1);
+            }),
+          };
+        })
+        .filter((row): row is PlayerAverageRow => row !== null)
+        // Lead with the biggest contributor in each group.
+        .sort((a, b) => Number(b.values[1] ?? 0) - Number(a.values[1] ?? 0));
+
+      return {
+        group: spec.group,
+        columns: spec.columns.map((c) => c.label),
+        columnLabels: spec.columns.map((c) => c.full),
+        rows,
+      } satisfies PlayerAverageGroup;
+    })
+    .filter((group) => group.rows.length > 0);
 }
 
 export function getTeamSplits(teamId: string): StatSplit[] {
@@ -707,7 +1009,7 @@ export function getTeamSplits(teamId: string): StatSplit[] {
 }
 
 export function getComparePlayerMetrics(playerId: string): RankedMetric[] {
-  const player = getPlayerById(playerId);
+  const player = resolvePlayer(playerId);
   if (!player) return [];
   const fantasy = getPlayerFantasy(playerId);
   const base: RankedMetric[] = player.seasonStats.metrics.map((m, i) => ({

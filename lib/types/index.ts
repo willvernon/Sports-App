@@ -373,9 +373,14 @@ export interface PlayerSplits {
  * about whether that's good. Carrying the league average and a percentile turns
  * every row into an answer instead of a lookup.
  */
+export type MetricGroup = "offense" | "defense";
+
 export interface BenchmarkedMetric {
   key: string;
   label: string;
+  /** Dense header for the compact grid, e.g. "OPYDS". */
+  short: string;
+  group: MetricGroup;
   /** Numeric value, used for positioning. */
   value: number;
   /** Formatted value, used for display. */
@@ -403,6 +408,35 @@ export interface TeamBenchmarkSplit {
   /** Games actually included — a team may have played fewer than the window. */
   games: number;
   metrics: BenchmarkedMetric[];
+}
+
+/* -------------------------------------------------------------------------- */
+/* Player averages                                                            */
+/* -------------------------------------------------------------------------- */
+
+export interface PlayerAverageRow {
+  playerId: string;
+  name: string;
+  shortName: string;
+  position: string;
+  jersey?: string;
+  gamesPlayed: number;
+  /** Aligned to the group's `columns`. */
+  values: string[];
+}
+
+/**
+ * Per-game averages for one position group, e.g. Passing or Receiving.
+ *
+ * Grouped rather than one flat table because a QB and a receiver share almost
+ * no columns; a single table would be mostly empty cells.
+ */
+export interface PlayerAverageGroup {
+  group: string;
+  columns: string[];
+  /** Longer names for the column headers, surfaced as tooltips. */
+  columnLabels: string[];
+  rows: PlayerAverageRow[];
 }
 
 export interface FantasyWeekPoint {

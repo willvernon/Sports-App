@@ -1,8 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import type { BenchmarkedMetric, SplitWindow, TeamBenchmarkSplit } from "@/lib/types";
+import type {
+  BenchmarkedMetric,
+  MetricGroup,
+  SplitWindow,
+  TeamBenchmarkSplit,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+const WINDOW_LABELS: Record<SplitWindow, string> = {
+  L3: "L3",
+  L5: "L5",
+  L10: "L10",
+  season: "Season",
+};
+
+const GROUP_LABELS: Record<MetricGroup, string> = {
+  offense: "Offense",
+  defense: "Defense",
+};
 
 /** 1st, 2nd, 3rd, 43rd — not "43th". */
 function ordinal(n: number): string {
@@ -20,25 +37,18 @@ function ordinal(n: number): string {
   }
 }
 
-const WINDOW_LABELS: Record<SplitWindow, string> = {
-  L3: "L3",
-  L5: "L5",
-  L10: "L10",
-  season: "Season",
-};
-
 /**
- * How a team measures up against its league.
+ * How a team measures up against its league, split into offence and defence.
  *
- * The bar diverges from a centre line that *is* the league average, so the
- * answer to "are they good at this" is the direction the bar points — no
- * reading required. Length is percentile rather than raw deviation, because
- * "+3 yards" and "+1 point" are not comparable quantities; scaling by
- * percentile is what lets six unlike metrics be scanned as one picture.
+ * Each row is a head-to-head: the team's number on the left, the league average
+ * on the right, with a proportional bar between them — the same shape as the
+ * game comparison bars, so there's one comparison idiom in the app rather than
+ * two.
  *
- * Colour carries the same signal as direction (teal above, amber below) so the
- * chart stays readable in greyscale and for red-green colourblind viewers —
- * direction and hue are redundant encodings of the same fact, deliberately.
+ * Colour marks which side is better, accounting for direction: fewer points
+ * allowed is a win for the defence, so the teal lands on the team's side even
+ * though the number is lower. Rank and percentile carry the precision the bar
+ * can't, because two close values produce a near-even split by design.
  */
 export function LeagueBenchmarkPanel({
   splits,
@@ -54,9 +64,9 @@ export function LeagueBenchmarkPanel({
 
   if (isLoading) {
     return (
-      <div className={cn("space-y-3", className)}>
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="h-12 animate-pulse rounded-xl bg-white/[0.04]" />
+      <div className={cn("grid gap-4 lg:grid-cols-2", className)}>
+        {[0, 1].map((i) => (
+          <div key={i} className="h-72 animate-pulse rounded-2xl bg-white/[0.04]" />
         ))}
       </div>
     );
@@ -75,9 +85,11 @@ export function LeagueBenchmarkPanel({
     );
   }
 
+  const groups: MetricGroup[] = ["offense", "defense"];
+
   return (
     <div className={cn("space-y-3", className)}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-1 rounded-full bg-white/5 p-1">
           {splits.map((split) => {
             const isActive = split.window === active.window;
@@ -88,7 +100,7 @@ export function LeagueBenchmarkPanel({
                 aria-pressed={isActive}
                 onClick={() => setWindow(split.window)}
                 className={cn(
-                  "min-h-[36px] rounded-full px-3 text-xs font-semibold transition-colors",
+                  "min-h-[36px] rounded-full px-3.5 text-xs font-semibold transition-colors",
                   isActive
                     ? "bg-white text-black"
                     : "text-muted-foreground hover:text-foreground"
@@ -101,86 +113,105 @@ export function LeagueBenchmarkPanel({
         </div>
 
         <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-          {active.games} {active.games === 1 ? "game" : "games"}
+          {active.games} {active.games === 1 ? "game" : "games"} · vs league
+          average
         </span>
       </div>
 
-      <div className="space-y-2.5 rounded-2xl bg-white/[0.04] p-3">
-        {active.metrics.map((metric) => (
-          <BenchmarkRow key={metric.key} metric={metric} />
-        ))}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {groups.map((group) => {
+          const metrics = active.metrics.filter((m) => m.group === group);
+          if (!metrics.length) return null;
 
-        {/* Names the centre line once, rather than on every row. */}
-        <p className="border-t border-white/5 pt-2.5 text-center text-[10.5px] leading-relaxed text-muted-foreground">
-          Bars diverge from the{" "}
-          <span className="font-semibold text-foreground/70">league average</span>{" "}
-          · length is percentile among {active.metrics[0]?.teamsInLeague ?? 0}{" "}
-          teams
-        </p>
+          return (
+            <section
+              key={group}
+              className="rounded-2xl bg-white/[0.04] p-3.5"
+              aria-label={`${GROUP_LABELS[group]} compared to league average`}
+            >
+              <div className="mb-2.5 flex items-baseline justify-between border-b border-white/5 pb-2">
+                <h3 className="text-[13px] font-bold uppercase tracking-wider text-foreground">
+                  {GROUP_LABELS[group]}
+                </h3>
+                <div className="flex gap-6 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span>Team</span>
+                  <span>League</span>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {metrics.map((metric) => (
+                  <BenchmarkRow key={metric.key} metric={metric} />
+                ))}
+              </div>
+            </section>
+          );
+        })}
       </div>
     </div>
   );
 }
 
 function BenchmarkRow({ metric }: { metric: BenchmarkedMetric }) {
-  const isAbove = metric.percentile >= 50;
+  const teamIsBetter = metric.percentile >= 50;
 
-  // Half-width fill: 50th percentile = nothing, 0/100 = a full half.
-  const magnitude = Math.abs(metric.percentile - 50) / 50;
-  const widthPct = magnitude * 50;
+  /*
+   * Proportional split of the two values, like the game comparison bars.
+   * Magnitudes are shown honestly, which means two close numbers produce a
+   * near-even bar — that's correct, and the rank badge beside it supplies the
+   * separation the bar can't.
+   */
+  const total = Math.abs(metric.value) + Math.abs(metric.leagueAverage);
+  const teamShare =
+    total > 0 ? (Math.abs(metric.value) / total) * 100 : 50;
 
-  // Built explicitly rather than by string surgery: the alpha has to sit
-  // outside the var() call, i.e. hsl(var(--above) / 0.16).
-  const color = isAbove ? "hsl(var(--above))" : "hsl(var(--below))";
-  const tint = isAbove
+  const teamColor = teamIsBetter ? "hsl(var(--above))" : "hsl(var(--below))";
+  const tint = teamIsBetter
     ? "hsl(var(--above) / 0.16)"
     : "hsl(var(--below) / 0.16)";
 
-  const summary = `${metric.label}: ${metric.display}, league average ${
-    metric.leagueAverageDisplay
-  }, rank ${metric.rank} of ${metric.teamsInLeague}`;
+  const summary = `${metric.label}: team ${metric.display}, league average ${metric.leagueAverageDisplay}, rank ${metric.rank} of ${metric.teamsInLeague}, ${ordinal(Math.round(metric.percentile))} percentile`;
 
   return (
-    <div>
-      <div className="flex items-baseline justify-between gap-2 pb-1">
-        <span className="truncate text-[12.5px] text-muted-foreground">
-          {metric.label}
-        </span>
-        <span className="flex shrink-0 items-baseline gap-1.5">
-          <span className="text-[14px] font-bold tabular-nums text-foreground">
+    <div title={summary}>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="flex min-w-0 items-baseline gap-1.5">
+          <span
+            className="shrink-0 text-[14px] font-bold tabular-nums"
+            style={{ color: teamColor }}
+          >
             {metric.display}
           </span>
           <span
-            className="rounded px-1 py-px text-[10px] font-bold tabular-nums"
-            style={{ background: tint, color }}
+            className="shrink-0 rounded px-1 py-px text-[9.5px] font-bold tabular-nums"
+            style={{ background: tint, color: teamColor }}
           >
             #{metric.rank}
           </span>
         </span>
+
+        <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {metric.short}
+        </span>
+
+        <span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">
+          {metric.leagueAverageDisplay}
+        </span>
       </div>
 
       <div
-        className="relative h-2 overflow-hidden rounded-full bg-white/[0.06]"
+        className="mt-1 flex h-1.5 gap-px overflow-hidden rounded-full"
         role="img"
         aria-label={summary}
-        title={summary}
       >
-        {/* The centre line is the league average — the reference for every row. */}
-        <span className="absolute left-1/2 top-0 z-10 h-full w-0.5 -translate-x-1/2 rounded-full bg-white/60" />
         <span
-          className="absolute top-0 h-full rounded-full transition-[width]"
-          style={{
-            width: `${widthPct}%`,
-            background: color,
-            // Grow outward from the centre in the direction that means "better".
-            ...(isAbove ? { left: "50%" } : { right: "50%" }),
-          }}
+          className="h-full rounded-l-full transition-[width]"
+          style={{ width: `${teamShare}%`, background: teamColor }}
         />
-      </div>
-
-      <div className="flex justify-between pt-1 text-[10px] tabular-nums text-muted-foreground">
-        <span>lg avg {metric.leagueAverageDisplay}</span>
-        <span>{ordinal(Math.round(metric.percentile))} pct</span>
+        <span
+          className="h-full flex-1 rounded-r-full bg-white/20"
+          aria-hidden="true"
+        />
       </div>
     </div>
   );

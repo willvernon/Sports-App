@@ -71,3 +71,12 @@ export function useTeamBenchmarks(id: string | null) {
     staleTime: 5 * 60 * 1000,
   });
 }
+
+export function useTeamPlayerAverages(id: string | null) {
+  return useQuery({
+    queryKey: ["team-player-averages", id],
+    queryFn: () => getProvider().getTeamPlayerAverages(id as string),
+    enabled: Boolean(id),
+    staleTime: 5 * 60 * 1000,
+  });
+}
