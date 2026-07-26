@@ -40,11 +40,9 @@ export default function BetsPage() {
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
-  const allBets = betsData?.bets || [];
-
   const activeBets = useMemo(
-    () => allBets.filter((bet) => bet.status !== "cancelled"),
-    [allBets]
+    () => (betsData?.bets ?? []).filter((bet) => bet.status !== "cancelled"),
+    [betsData?.bets]
   );
 
   const journal = useMemo(
