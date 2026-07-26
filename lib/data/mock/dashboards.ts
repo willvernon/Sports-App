@@ -721,6 +721,7 @@ export function getEnrichedPlayer(id: string): PlayerProfile | null {
   const player = resolvePlayer(id);
   if (!player) return null;
 
+  const team = MOCK_TEAMS.find((t) => t.id === player.teamId);
   const baseMetrics =
     player.seasonStats.metrics.length > 0
       ? player.seasonStats.metrics
@@ -732,6 +733,9 @@ export function getEnrichedPlayer(id: string): PlayerProfile | null {
 
   return {
     ...player,
+    teamColor: team?.color ?? player.teamColor,
+    teamAlternateColor: team?.alternate_color ?? player.teamAlternateColor,
+    teamLogo: player.teamLogo ?? team?.logo_url,
     seasonStats: {
       ...player.seasonStats,
       metrics: rankMetricsAmongPosition(player, baseMetrics, CURRENT_SEASON.id),

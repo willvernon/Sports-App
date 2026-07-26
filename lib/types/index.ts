@@ -271,6 +271,9 @@ export interface PlayerProfile {
   teamId: string;
   teamAbbr: string;
   teamLogo?: string;
+  /** Bare hex (no #), same storage shape as Team.color */
+  teamColor?: string;
+  teamAlternateColor?: string;
   headshot?: string;
   jersey?: string;
   seasonStats: PlayerSeasonStats;
