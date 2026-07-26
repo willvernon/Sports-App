@@ -1,271 +1,189 @@
-# Sports Betting App - Next Generation
+# Sports App
 
-A mobile-first sports betting tracking app built with Next.js 14, Supabase, and Kalshi integration.
+**The hypercar of sports apps.** A sports tracker for people who actually follow sports — every game, line, stat and matchup you care about, with the fewest possible clicks between you and the thing you opened the app to see.
 
-## 🚀 Current Implementation Status
+This document is the product north star. If you are an AI agent or a new contributor picking this up, **read this file first** — it describes both the vision and the honest current state, which are not the same thing.
 
-### ✅ Completed (Backend & Infrastructure)
+---
 
-1. **Foundation Setup**
-   - Next.js 14 with App Router
-   - TypeScript (strict mode)
-   - Tailwind CSS with mobile-first breakpoints
-   - PWA configuration
+## 1. The vision, in the owner's words
 
-2. **Database (Supabase)**
-   - Complete schema with RLS policies
-   - Tables: profiles, teams, games, kalshi_markets, user_bets, user_watchlist
-   - Migrations ready to run
-   - Auth integration configured
+> The only two apps I like are Apple's Sports app, and the sports app called Real. Everything else sucks — and those two aren't great either.
 
-3. **Caching Layer (Upstash Redis)**
-   - Edge caching configured
-   - Smart TTL strategy for different data types
-   - Cache key generators and helper functions
+> I want to make the best possible user experience for tracking all things sports in a super intuitive way.
 
-4. **Kalshi Integration**
-   - Full API client implementation
-   - Odds conversion utilities (Kalshi ↔ American odds)
-   - Market mapping and discovery
-   - API endpoint: `/api/kalshi/markets`
+### The three biggest goals, in priority order
 
-5. **ESPN Integration**
-   - Complete ESPN API client
-   - Support for NFL, NBA, CFB, CBB
-   - Live game data with possession tracking
-   - Down & distance for football
+1. **Minimize clicks to target.** Opening the app should already show you what you wanted. You should never have to keep clicking and toggling through sections and pages if good information layout could have shown it to you at once.
+2. **Show everything the user wants and none of the crap they don't care about.**
+3. **Design the UI to show the professionalism and sleekness of the app** — the reaction should be *"wow, this is the hypercar of sports apps."*
 
-6. **Betting Logic**
-   - Live P&L calculation for all bet types
-   - Support for moneyline, spread, total, props, parlays
-   - Bet settlement logic
+### Hard design rules
 
-7. **API Routes**
-   - `/api/bets` - CRUD for user bets
-   - `/api/bets/[id]` - Update/delete specific bet
-   - `/api/watchlist` - Add/remove games from watchlist
-   - `/api/games` - Get games with filtering (All/My Teams/Watching)
-   - `/api/kalshi/markets` - Get Kalshi markets for games
+- **Do not make it look gamified, like a sports gambling app.** Those apps are usually poorly designed for user experience. This is a scoreboard that happens to know the betting market — not a sportsbook.
+- **Use the full space of the desktop or mobile screen in a smart way.** A 672px column on a 2560px monitor is a failure.
+- **It must be excellent on mobile and on desktop.** Mobile came first historically; desktop is not an afterthought.
 
-### 🚧 Remaining Work (Frontend & Polish)
+---
 
-1. **Auth Pages** - Login/signup UI
-2. **Mobile Layout** - Header, tabs, navigation
-3. **Game Card Component** - Live indicators, possession icons
-4. **Bet Carousel** - Horizontal scroll of active bets
-5. **Add Bet Sheet** - Bottom sheet for adding bets
-6. **Game Detail Sheet** - Expanded view with stats/markets
-7. **Watchlist/Favorites** - UI for managing favorites
-8. **Live Polling** - Real-time score updates
-9. **Kalshi Sync** - User position syncing
-10. **Cron Jobs** - Automated data sync
-11. **Image Optimization** - Team logos
-12. **Performance Polish** - Skeletons, animations
-13. **Testing** - Device testing, Lighthouse
-14. **Deployment** - Vercel deployment
+## 2. Product requirements
 
-## 📦 Installation
+### 2.1 Landing / home
+
+- Open the app and **land directly on the scores/game cards**, in the scope set in preferences: **a specific league, my teams, my leagues, or all**.
+- Nothing should push the games below the fold. The slate is the point of the app.
+
+### 2.2 The game card — everything at a glance
+
+A card should answer, without a tap:
+
+- Game time
+- Location
+- **Weather**
+- Streaming / TV channel
+- Betting lines: **spreads and totals**
+- **Who's the favorite**
+- **What percentage of the bets or money is on which team**
+- Home vs away, marked with `@` (AWAY @ HOME)
+
+### 2.3 Search — the second biggest priority
+
+Fast search for **players, teams, or games — past and future**.
+
+### 2.4 Game detail — click a card, get everything
+
+> All the info a person may want to see.
+
+- Main comparisons of the two teams
+- Recent records and performances
+- Players and their recent performances — the **top 3 most important betting-prop stats for that position** (completions, yards, TDs, etc.)
+- **Full breakdown of team identity**: what kind of offense/defense they are, how well they play against teams *like* their opponent, and how they perform against **top-5 / top-10 offenses or defenses** when that's what the opponent is
+
+### 2.5 Team page
+
+- **Offense and Defense prominently at the top.**
+  - Offense: PPG, PYDS, RUYDS, TOP, YPP, TO
+  - Defense: OPPG, OPYDS, ORUYDS, OTD, Sacks, Takeaways
+- Each stat compared against the **whole league average**, over **L3 / L5 / L10 / Season**.
+  - Team value on the **left**, league average on the **right**, bar between them.
+- **Player game averages as a big, easy-to-read table** — C/ATT, PYDS, INT, carries, RUYDS, yards, TDs, etc. *"Make it super easy to read like Real does it."*
+
+### 2.6 Video (vision — not yet built)
+
+A feed of YouTube videos talking about a given game or team, with a toggle for **game-specific vs team-specific** content, filterable to shows like **Pat McAfee, ESPN, and Barstool**.
+
+---
+
+## 3. Design decisions already made
+
+These were decided deliberately. Don't reverse them without a reason.
+
+| Decision | Rationale |
+| --- | --- |
+| **Diverging teal / amber** for above/below average | Green-red is sportsbook profit-and-loss language, and the worst possible pair for red-green colour deficiency. Teal and amber separate by hue *and* lightness, so meaning survives greyscale. |
+| **Team colour as page accent** | A Chiefs page should read red and a Lakers page purple before you read a word. Identity you register instantly. |
+| **Tabs are a small-screen affordance only** | Above `xl`, every section renders at once. Tabs exist because a phone has no room — not because hiding information is good. See `components/layout/AdaptiveSection.tsx`. |
+| **Percentile, not raw deviation, for bar length** | "+3 yards" and "+1 point" aren't comparable quantities; percentile puts unlike metrics on one scale. |
+| **`higherIsBetter` on every metric** | Without it, a stingy defense renders as a weakness. |
+| **Simulated data is always labelled** | Money decisions get made off betting lines. Unlabelled invented numbers would be genuinely misleading. |
+| **One comparison idiom** | Team-vs-league uses the same left/right shape as game head-to-head, so the app has one way of comparing two numbers. |
+
+---
+
+## 4. Current state — what is actually true today
+
+> ⚠️ An earlier version of this README claimed the ESPN integration, Supabase schema, Redis caching and a set of `/api/*` routes were complete. **On this branch they are not wired up.** That section was removed rather than corrected, because a stale status section is worse than none.
+
+### Built and working
+
+- **Home feed** (`/scores`) — preference-driven landing scope, responsive grid (1 → 2 → 3 → 4 columns), fantasy strip under the nav, active bets rail
+- **Game card** — time, records, spread per side with the favourite weighted, O/U, broadcast + streaming, venue, weather, `@` home marker, win-probability bar
+- **Team page** — team-coloured header, Offense/Defense league comparison over L3/L5/L10/Season, grouped player game-averages tables, recent form, schedule, roster, splits, history
+- **Player page** — season strip, form sparkline, game log, splits, fantasy, career
+- **Search** — players and teams
+- **Bets** — tracking, P&L, add/edit
+- **App shell** — one `AppShell`, one `NAV_ITEMS` source of truth, bottom nav on mobile / top nav from `md`
+
+### Data reality
+
+**The app runs entirely on mock data.** `lib/data/index.ts` returns `mockProvider` unconditionally. `lib/espn/client.ts` and `lib/redis/client.ts` exist but are not on the provider path. The only API route is Sentry's example.
+
+This is deliberate for now — the UI is being designed against the `SportsDataProvider` interface so a real implementation can be dropped in without touching components.
+
+### Not built yet
+
+- **Game detail is a modal, not a route.** It isn't linkable, the back button doesn't dismiss it, and changing a filter destroys the selection. This is the biggest structural flaw remaining.
+- Real ESPN data
+- The video feed (§2.6)
+- Team-identity breakdowns vs top-5/top-10 opponents (§2.4)
+- Games are not searchable — only players and teams
+- Only NFL, NBA, CFB, CBB. The design mocks imply MLB, NHL and soccer.
+
+---
+
+## 5. Known data gaps
+
+Two requirements have **no free data source**. Both need a decision, not just code.
+
+| Requirement | Status |
+| --- | --- |
+| **% of bets / % of money on each side** | ESPN doesn't carry it; neither does The Odds API. This is Action Network / VSiN / Covers territory — paid or scraped. **Currently the slot is built and populated with no-vig implied win probability derived from the moneyline**, which is real and free, and labelled as such. `BettingConsensus` is shaped so a paid feed fills the same fields with no UI change. |
+| **"How they play vs top-10 offenses/defenses"** | No API returns this. It's computable — rank all teams, bucket them, replay each team's game log against the buckets — but it's a real analytics pipeline, not a field to fetch. |
+
+---
+
+## 6. Architecture
+
+```
+app/
+  scores/            Home. The landing surface — the slate.
+  search/            Players + teams
+  bets/              Bet tracking and P&L
+  profile/           Preferences, including the opening view
+  teams/[id]/        Team dashboard
+  players/[id]/      Player dashboard
+components/
+  layout/            AppShell, Header, BottomNav, AdaptiveSection
+  scores/            GameCard, GameDetailSheet, HeadToHeadCompare, PlayerStats
+  stats/             LeagueBenchmarkPanel, PlayerAveragesTable, StatStrip,
+                     PerformanceList, SplitsTable, FormSparkline
+lib/
+  data/
+    provider.ts      THE SEAM. Every screen reads through SportsDataProvider.
+    mock/            The only implementation today
+  espn/              Written, not wired
+  betting/           Odds maths, consensus resolution
+  utils/teamColors   Luminance-aware team colour resolution
+```
+
+**The seam that matters:** `lib/data/provider.ts`. Components never fetch directly — they go through hooks that call `getProvider()`. Swapping in real data means implementing that interface, not rewriting the UI.
+
+### Traps in this codebase
+
+- **`sm` is redefined to 390px** in `tailwind.config.ts`. `sm:` is a *phone* breakpoint here, not tablet. Use `md:` / `lg:` / `xl:` for desktop work.
+- **`.container` is nearly a no-op** — it only caps at 1400px and its padding is always overridden. Width is controlled by `AppShell`.
+- Flex children holding scrollable chip rows need **`min-w-0`**, or they refuse to shrink and push siblings off-screen.
+- Horizontal scroll-snap rails need **`scroll-padding-inline`** matching their padding, or the first item clips against the edge.
+
+---
+
+## 7. Working on this
 
 ```bash
-# Install dependencies
 bun install
-
-# Set up environment variables
-cp .env.example .env.local
-# Fill in your Supabase, Upstash, and Kalshi credentials
-
-# Run Supabase migrations
-cd supabase
-# Follow instructions in supabase/README.md
-
-# Start development server
-bun dev
+bun dev            # http://localhost:3000
+bun run build
+bun run type-check
 ```
 
-## 🔑 Environment Variables
+**Verify visually, not just by typechecking.** Several real bugs on this project — a 60px overflow at exactly 1024px, clipped chip rows, bars pointing the wrong way — were invisible to `tsc` and obvious in a browser. Drive the app at **393 / 768 / 1024 / 1440 / 1920** and check:
 
-```env
-# Supabase
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
+- No horizontal body overflow at any width
+- Exactly one nav visible per width (bottom below `md`, top at and above)
+- Mobile layout unregressed — screenshot before and after
 
-# Upstash Redis
-UPSTASH_REDIS_REST_URL=your_redis_url
-UPSTASH_REDIS_REST_TOKEN=your_redis_token
+### Stack
 
-# Kalshi API
-KALSHI_API_KEY=your_kalshi_key
-KALSHI_API_SECRET=your_kalshi_secret
+Next.js 14 (App Router) · React 18 · TypeScript · Tailwind 3 · TanStack Query · Radix + shadcn/ui · Sentry · Vercel
 
-# Vercel Cron
-CRON_SECRET=your_cron_secret
-```
-
-## 🏗️ Architecture
-
-### Data Flow
-
-```
-User → Next.js → Redis Cache → Supabase DB
-                ↓
-            ESPN API (live scores)
-                ↓
-            Kalshi API (odds)
-```
-
-### Mobile-First Design
-
-- Touch-optimized (44px minimum tap targets)
-- Thumb-zone navigation
-- Safe-area handling for iOS
-- PWA-ready with offline support
-- Optimized for 4G/5G networks
-
-## 📱 Key Features
-
-### Implemented (Backend)
-
-- ✅ Real-time score tracking with ESPN API
-- ✅ Kalshi prediction market integration
-- ✅ Comprehensive bet tracking (all bet types)
-- ✅ Live P&L calculation
-- ✅ Smart caching for performance
-- ✅ User authentication ready
-- ✅ Watchlist functionality
-- ✅ Favorite teams support
-
-### To Implement (Frontend)
-
-- 🚧 Mobile-first UI components
-- 🚧 Bet carousel with live updates
-- 🚧 Game detail sheets
-- 🚧 Add bet flow (manual + Kalshi)
-- 🚧 Live polling for scores
-- 🚧 Animations and transitions
-- 🚧 Loading states and skeletons
-
-## 🎯 API Endpoints
-
-### Games
-
-- `GET /api/games?league=NFL&date=2026-01-03&tab=all&userId=xxx`
-  - Returns games with Kalshi markets and user bets
-  - Supports filtering by All/My Teams/Watching
-
-### Bets
-
-- `GET /api/bets?status=pending&include_game=true`
-  - Get user's bets with live P&L
-- `POST /api/bets`
-  - Create new bet
-- `PATCH /api/bets/[id]`
-  - Update bet
-- `DELETE /api/bets/[id]`
-  - Delete bet
-
-### Watchlist
-
-- `POST /api/watchlist`
-  - Add game to watchlist
-- `DELETE /api/watchlist/[gameId]`
-  - Remove from watchlist
-
-### Kalshi
-
-- `GET /api/kalshi/markets?gameId=xxx`
-  - Get Kalshi markets for a game
-  - Returns traditional odds format
-
-## 🗄️ Database Schema
-
-### Key Tables
-
-**profiles** - User profiles with favorite teams
-**teams** - NFL/NBA/CFB/CBB teams with Kalshi tickers
-**games** - Denormalized game data for speed
-**kalshi_markets** - Prediction market data
-**user_bets** - Bet tracking with P&L
-**user_watchlist** - Watched games
-
-See `supabase/migrations/001_initial_schema.sql` for full schema.
-
-## 🔒 Security
-
-- Row Level Security (RLS) enabled on all user tables
-- Users can only access their own bets and watchlist
-- API key encryption for Kalshi sync
-- Supabase Auth for authentication
-
-## 🚀 Performance
-
-### Caching Strategy
-
-| Data Type              | TTL | Cache Layer |
-| ---------------------- | --- | ----------- |
-| Live games             | 30s | Redis       |
-| Scheduled games (>24h) | 1h  | Redis       |
-| Final games            | 24h | Redis       |
-| Team data              | 7d  | Redis       |
-| Kalshi markets         | 5m  | Redis       |
-
-### Optimization
-
-- Edge API routes for low latency
-- Server Components for 0 JS initial load
-- Image optimization (WebP/AVIF)
-- Code splitting and lazy loading
-- Virtual scrolling for large lists
-
-## 📊 Tech Stack
-
-**Frontend:**
-
-- Next.js 14 (App Router)
-- React 18
-- TypeScript
-- Tailwind CSS
-- Framer Motion
-- TanStack Query
-- Vaul (bottom sheets)
-- shadcn/ui
-
-**Backend:**
-
-- Supabase (PostgreSQL + Auth)
-- Upstash Redis
-- Next.js API Routes (Edge)
-
-**APIs:**
-
-- ESPN API (scores)
-- Kalshi API (odds)
-
-**Deployment:**
-
-- Vercel (recommended)
-
-## 📝 Next Steps
-
-1. Build auth pages (login/signup)
-2. Create mobile layout with navigation
-3. Implement GameCard component
-4. Build bet carousel
-5. Create add bet flow
-6. Add live polling
-7. Set up Vercel Cron jobs
-8. Deploy to production
-
-## 🤝 Contributing
-
-This is a production-level application. Follow best practices:
-
-- TypeScript strict mode
-- Mobile-first design
-- Comprehensive error handling
-- Performance optimization
-- Accessibility (WCAG AA)
-
-## 📄 License
-
-Private project - All rights reserved
+`framer-motion` and `vaul` are installed but **unused** — adopting vaul for a real mobile drawer needs no new dependency.
