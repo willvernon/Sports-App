@@ -7,12 +7,14 @@ import type {
   FantasySeasonSummary,
   Game,
   GameDetailResponse,
+  GameProContext,
   GamesFilter,
   League,
   PlayerAverageGroup,
   PlayerCareerSeason,
   PlayerPerformance,
   PlayerProfile,
+  PlayerProBundle,
   PlayerSplits,
   Profile,
   RankedMetric,
@@ -23,6 +25,7 @@ import type {
   Team,
   TeamBenchmarkSplit,
   TeamPerformance,
+  TeamProBundle,
   TeamProfile,
   UserBet,
 } from "@/lib/types";
@@ -92,6 +95,12 @@ export interface SportsDataProvider {
     kind: "player" | "team",
     id: string
   ): Promise<RankedMetric[]>;
+  /** Matchup, usage, injury, trends, advanced for a player. */
+  getPlayerPro(id: string): Promise<PlayerProBundle | null>;
+  /** Depth chart, injury report, advanced team metrics. */
+  getTeamPro(id: string): Promise<TeamProBundle | null>;
+  /** Markets, PBP, H2H, key matchups for a game. */
+  getGamePro(id: string): Promise<GameProContext | null>;
   getBets(): Promise<UserBet[]>;
   createBet(input: CreateBetInput): Promise<UserBet>;
   updateBet(id: string, input: UpdateBetInput): Promise<UserBet>;

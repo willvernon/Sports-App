@@ -150,30 +150,65 @@ function CompareRow({
   const leftN = parseFloat(String(leftVal).replace(/,/g, ""));
   const rightN = parseFloat(String(rightVal).replace(/,/g, ""));
   const bothNum = !Number.isNaN(leftN) && !Number.isNaN(rightN);
-  const leftWins = bothNum && leftN > rightN;
-  const rightWins = bothNum && rightN > leftN;
+
+  // Prefer positional percentile when both sides carry rank context.
+  const leftPct = row.left?.percentile;
+  const rightPct = row.right?.percentile;
+  const leftWins =
+    typeof leftPct === "number" && typeof rightPct === "number"
+      ? leftPct > rightPct
+      : bothNum && leftN > rightN;
+  const rightWins =
+    typeof leftPct === "number" && typeof rightPct === "number"
+      ? rightPct > leftPct
+      : bothNum && rightN > leftN;
 
   return (
-    <div className="grid grid-cols-3 items-center gap-2 rounded-xl bg-white/[0.04] px-3 py-2.5">
-      <div
-        className={cn(
-          "text-sm font-semibold tabular-nums",
-          leftWins && "text-green-400"
-        )}
-      >
-        {leftVal}
+    <div className="rounded-xl bg-white/[0.04] px-3 py-2.5">
+      <div className="grid grid-cols-3 items-center gap-2">
+        <div
+          className={cn(
+            "text-sm font-semibold tabular-nums",
+            leftWins && "text-[hsl(var(--above))]"
+          )}
+        >
+          {leftVal}
+          {typeof row.left?.rank === "number" && (
+            <span className="ml-1 text-[10px] font-medium text-muted-foreground">
+              #{row.left.rank}
+            </span>
+          )}
+        </div>
+        <div className="text-center text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+          {row.label}
+        </div>
+        <div
+          className={cn(
+            "text-right text-sm font-semibold tabular-nums",
+            rightWins && "text-[hsl(var(--above))]"
+          )}
+        >
+          {typeof row.right?.rank === "number" && (
+            <span className="mr-1 text-[10px] font-medium text-muted-foreground">
+              #{row.right.rank}
+            </span>
+          )}
+          {rightVal}
+        </div>
       </div>
-      <div className="text-center text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-        {row.label}
-      </div>
-      <div
-        className={cn(
-          "text-right text-sm font-semibold tabular-nums",
-          rightWins && "text-green-400"
-        )}
-      >
-        {rightVal}
-      </div>
+      {(typeof leftPct === "number" || typeof rightPct === "number") && (
+        <div className="mt-1.5 flex h-1 gap-1 overflow-hidden rounded-full">
+          <div
+            className="h-full rounded-l-full bg-[hsl(var(--above)/0.7)]"
+            style={{ width: `${Math.max(4, leftPct ?? 0)}%` }}
+          />
+          <div className="h-full flex-1 bg-white/10" />
+          <div
+            className="h-full rounded-r-full bg-[hsl(var(--above)/0.7)]"
+            style={{ width: `${Math.max(4, rightPct ?? 0)}%` }}
+          />
+        </div>
+      )}
     </div>
   );
 }

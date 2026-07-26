@@ -5,6 +5,8 @@ import { TrendingUp, TrendingDown, ChevronDown } from "lucide-react";
 import type { UserBet } from "@/lib/types";
 import { formatCurrency, formatOdds } from "@/lib/utils";
 import { calculateLiveResult } from "@/lib/betting/calculations";
+import { liveTicketFor } from "@/lib/hooks/usePro";
+import { LiveCoverBar } from "@/components/pro/LiveCoverBar";
 import { cn } from "@/lib/utils";
 
 interface BetCarouselProps {
@@ -72,6 +74,7 @@ function BetCard({ bet }: { bet: UserBet }) {
   const isPending = result.status === "pending";
   const isWinning = result.resultAmount > 0;
   const isLosing = result.resultAmount < 0;
+  const live = isPending ? liveTicketFor(bet) : null;
 
   return (
     <div
@@ -131,6 +134,12 @@ function BetCard({ bet }: { bet: UserBet }) {
           </div>
         )}
       </div>
+
+      {live && bet.game?.status === "live" && (
+        <div className="mt-3 border-t border-white/10 pt-3">
+          <LiveCoverBar state={live} />
+        </div>
+      )}
 
       {/* Result */}
       {!isPending && (

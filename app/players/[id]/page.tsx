@@ -16,6 +16,12 @@ import { FantasySeries } from "@/components/stats/FantasySeries";
 import { CareerTable } from "@/components/stats/CareerTable";
 import { CompareSheet } from "@/components/stats/CompareSheet";
 import { PlayerPropSheet } from "@/components/bets/PlayerPropSheet";
+import { NextMatchupCard } from "@/components/pro/NextMatchupCard";
+import { UsagePanel } from "@/components/pro/UsagePanel";
+import { TrendsPanel } from "@/components/pro/TrendsPanel";
+import { SituationSplits } from "@/components/pro/SituationSplits";
+import { InjuryBadge } from "@/components/pro/InjuryBadge";
+import { DataHonesty } from "@/components/pro/DataHonesty";
 import {
   usePlayer,
   usePlayerCareer,
@@ -23,15 +29,17 @@ import {
   usePlayerPerformances,
   usePlayerSplits,
 } from "@/lib/hooks/usePlayer";
+import { usePlayerPro } from "@/lib/hooks/usePro";
 import { useGames } from "@/lib/hooks/useGames";
 import { cn } from "@/lib/utils";
 import { teamCssColor, teamCssColorAlpha } from "@/lib/utils/teamColors";
 import type { RankedMetric } from "@/lib/types";
 
-type Tab = "games" | "splits" | "fantasy" | "career";
+type Tab = "games" | "edge" | "splits" | "fantasy" | "career";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "games", label: "Games" },
+  { value: "edge", label: "Edge" },
   { value: "splits", label: "Splits" },
   { value: "fantasy", label: "Fantasy" },
   { value: "career", label: "Career" },
@@ -90,6 +98,7 @@ export default function PlayerPage() {
   const { data: splitsData } = usePlayerSplits(id);
   const { data: fantasy } = usePlayerFantasy(id);
   const { data: career = [] } = usePlayerCareer(id);
+  const { data: pro } = usePlayerPro(id);
   const { data: upcomingData } = useGames(
     "all",
     "upcoming",
@@ -126,8 +135,11 @@ export default function PlayerPage() {
         value: String(fantasy.avgPoints),
       });
     }
+    if (pro?.advanced?.length) {
+      metrics.push(...pro.advanced.slice(0, 3));
+    }
     return metrics;
-  }, [player, fantasy]);
+  }, [player, fantasy, pro]);
 
   const fallbackGameId = performances.find((p) => p.gameId)?.gameId;
 
@@ -243,29 +255,42 @@ export default function PlayerPage() {
                 <span className="text-white/30">·</span>
                 <span>{player.seasonStats.gamesPlayed} GP</span>
               </Link>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {pro?.injury && (
+                  <InjuryBadge
+                    status={pro.injury.status}
+                    detail={pro.injury.detail}
+                  />
+                )}
+              </div>
               <RecentFptsChips values={lastFpts} className="mt-3" />
             </div>
           </header>
 
-          {/*
-            Ranked production line — percentile bars answer "is this good for
-            a QB?" the way team offense/defense bars answer the team page.
-          */}
+          {pro?.matchup && <NextMatchupCard matchup={pro.matchup} />}
+
           <StatStrip
             metrics={seasonMetrics}
             position={player.position}
             variant="rank"
           />
 
+          {/* Edge stack always above the fold on desktop; tabbed on mobile. */}
           <div className="xl:hidden">
             <DashboardTabs tabs={TABS} value={tab} onChange={setTab} />
           </div>
 
-          {/*
-            Scores-rail proportions: game log primary (1fr), context rail ~360px.
-            Fantasy leads the rail — the app differentiator shouldn't hide
-            under career history.
-          */}
+          {/* Usage / trends / situation — full width on desktop, Edge tab on mobile */}
+          <AdaptiveSection id="edge" activeId={tab} title="Edge intel">
+            <div className="grid gap-3 lg:grid-cols-3">
+              {pro?.usage && <UsagePanel usage={pro.usage} />}
+              {pro?.trends && <TrendsPanel trends={pro.trends} />}
+              {pro?.situationSplits && (
+                <SituationSplits splits={pro.situationSplits} />
+              )}
+            </div>
+          </AdaptiveSection>
+
           <div className="space-y-4 xl:grid xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start xl:gap-6 xl:space-y-0">
             <AdaptiveSection id="games" activeId={tab} title="Game log">
               <PerformanceList
@@ -300,6 +325,10 @@ export default function PlayerPage() {
               </AdaptiveSection>
             </div>
           </div>
+
+          {pro?.provenance && (
+            <DataHonesty provenance={pro.provenance} className="pb-2" />
+          )}
 
           <CompareSheet
             open={compareOpen}

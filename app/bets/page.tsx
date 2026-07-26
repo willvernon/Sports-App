@@ -7,6 +7,9 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EditBetSheet } from "@/components/bets/EditBetSheet";
 import { SwipeableBetCard } from "@/components/bets/SwipeableBetCard";
 import { useBets, useDeleteBet } from "@/lib/hooks/useBets";
+import { useBetJournal, liveTicketFor } from "@/lib/hooks/usePro";
+import { EdgeJournal } from "@/components/pro/EdgeJournal";
+import { LiveCoverBar } from "@/components/pro/LiveCoverBar";
 import { formatCurrency, formatOdds, formatDate } from "@/lib/utils";
 import {
   calculateLiveResult,
@@ -38,6 +41,7 @@ export default function BetsPage() {
   }, []);
 
   const allBets = betsData?.bets || [];
+  const journal = useBetJournal(allBets);
 
   // Filter out cancelled bets and apply status filter
   const bets = allBets
@@ -129,6 +133,15 @@ export default function BetsPage() {
           </div>
         </div>
 
+        {journal && journal.graded > 0 && (
+          <div className="mb-6">
+            <h2 className="mb-3 text-sm font-semibold text-muted-foreground">
+              Edge journal
+            </h2>
+            <EdgeJournal stats={journal} />
+          </div>
+        )}
+
         {/* Filter Tabs */}
         {allBets.filter((bet) => bet.status !== "cancelled").length > 0 && (
           <Tabs
@@ -207,6 +220,10 @@ export default function BetsPage() {
               const isPending = result.status === "pending";
               const isWinning = result.resultAmount > 0;
               const isPush = result.status === "push";
+              const live =
+                isPending && bet.game?.status === "live"
+                  ? liveTicketFor(bet)
+                  : null;
 
               return (
                 <div
@@ -295,6 +312,12 @@ export default function BetsPage() {
                       </div>
                     )}
                   </div>
+
+                  {live && (
+                    <div className="mt-3 border-t border-white/10 pt-3">
+                      <LiveCoverBar state={live} />
+                    </div>
+                  )}
 
                   {/* Parlay Legs */}
                   {bet.bet_type === "parlay" &&

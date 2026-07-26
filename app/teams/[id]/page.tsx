@@ -15,6 +15,9 @@ import { SplitsTable } from "@/components/stats/SplitsTable";
 import { LeagueBenchmarkPanel } from "@/components/stats/LeagueBenchmarkPanel";
 import { PlayerAveragesTable } from "@/components/stats/PlayerAveragesTable";
 import { CompareSheet } from "@/components/stats/CompareSheet";
+import { DepthChart } from "@/components/pro/DepthChart";
+import { InjuryBadge } from "@/components/pro/InjuryBadge";
+import { DataHonesty } from "@/components/pro/DataHonesty";
 import {
   useTeam,
   useTeamPerformances,
@@ -23,15 +26,23 @@ import {
   useTeamRoster,
   useTeamSplits,
 } from "@/lib/hooks/useTeam";
+import { useTeamPro } from "@/lib/hooks/usePro";
 import { useGames } from "@/lib/hooks/useGames";
 import { cn } from "@/lib/utils";
 import { teamCssColor, teamCssColorAlpha } from "@/lib/utils/teamColors";
 
-type Tab = "overview" | "schedule" | "roster" | "stats" | "history";
+type Tab =
+  | "overview"
+  | "schedule"
+  | "roster"
+  | "depth"
+  | "stats"
+  | "history";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "overview", label: "Overview" },
   { value: "schedule", label: "Schedule" },
+  { value: "depth", label: "Depth" },
   { value: "roster", label: "Roster" },
   { value: "stats", label: "Stats" },
   { value: "history", label: "History" },
@@ -52,6 +63,7 @@ export default function TeamPage() {
     useTeamBenchmarks(id);
   const { data: playerAverages = [], isLoading: playerAveragesLoading } =
     useTeamPlayerAverages(id);
+  const { data: pro } = useTeamPro(id);
   const { data: upcomingData } = useGames("all", "upcoming", "all", id);
   const { data: todayData } = useGames("all", "today", "all", id);
 
@@ -173,7 +185,13 @@ export default function TeamPage() {
             </header>
 
             {/* Record and streak — the plain facts, never behind a tab. */}
-            <StatStrip metrics={overviewMetrics} />
+            <StatStrip
+              metrics={[
+                ...overviewMetrics,
+                ...(pro?.advanced ?? []),
+              ]}
+              variant="rank"
+            />
 
             {/*
               Offence and defence lead the page. "How do they actually play"
@@ -184,6 +202,31 @@ export default function TeamPage() {
               splits={benchmarks}
               isLoading={benchmarksLoading}
             />
+
+            {pro?.injuries && pro.injuries.entries.length > 0 && (
+              <section aria-label="Injury report">
+                <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">
+                  Injury report
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  {pro.injuries.entries.map((e) => (
+                    <Link
+                      key={e.playerId}
+                      href={`/players/${e.playerId}`}
+                      className="flex items-center gap-2 rounded-full bg-white/[0.05] px-3 py-1.5 text-xs hover:bg-white/10"
+                    >
+                      <span className="font-semibold">
+                        {e.position} {e.name}
+                      </span>
+                      <InjuryBadge
+                        status={e.injury.status}
+                        detail={e.injury.detail}
+                      />
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
 
             <section aria-label="Player averages">
               <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">
@@ -267,6 +310,10 @@ export default function TeamPage() {
               </div>
             </AdaptiveSection>
 
+            <AdaptiveSection id="depth" activeId={tab} title="Depth chart">
+              <DepthChart groups={pro?.depthChart ?? []} />
+            </AdaptiveSection>
+
             <AdaptiveSection id="roster" activeId={tab} title="Roster">
               <div className="space-y-1">
                 {roster.length === 0 ? (
@@ -348,6 +395,10 @@ export default function TeamPage() {
               </div>
             </AdaptiveSection>
             </div>
+
+            {pro?.provenance && (
+              <DataHonesty provenance={pro.provenance} className="pb-2" />
+            )}
 
             <CompareSheet
               open={compareOpen}

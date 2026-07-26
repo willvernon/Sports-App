@@ -31,6 +31,11 @@ import {
   getTeamSplits,
 } from "@/lib/data/mock/dashboards";
 import {
+  getGameProContext,
+  getPlayerProBundle,
+  getTeamProBundle,
+} from "@/lib/data/mock/pro";
+import {
   getPlayerById,
   searchPlayers,
   searchTeamsFromList,
@@ -262,6 +267,18 @@ export const mockProvider: SportsDataProvider = {
       : getCompareTeamMetrics(id);
   },
 
+  async getPlayerPro(id) {
+    return getPlayerProBundle(id);
+  },
+
+  async getTeamPro(id) {
+    return getTeamProBundle(id);
+  },
+
+  async getGamePro(id) {
+    return getGameProContext(id);
+  },
+
   async getBets() {
     const raw = ensureBets();
     const bets = settleBets(raw);
@@ -291,6 +308,8 @@ export const mockProvider: SportsDataProvider = {
     const game = GAMES.find((g) => g.id === input.game_id);
     if (!game) throw new Error("Game not found");
     const stamp = new Date().toISOString();
+    // Closing line drifts slightly from open for CLV journal demos.
+    const closeDrift = (input.line ?? 0) + 0.5;
     const bet: UserBet = {
       id: `bet-${crypto.randomUUID()}`,
       user_id: "local",
@@ -303,6 +322,12 @@ export const mockProvider: SportsDataProvider = {
       amount: input.amount,
       odds: input.odds,
       line: input.line,
+      open_odds: input.odds,
+      open_line: input.line,
+      closing_odds: input.odds - 5,
+      closing_line:
+        input.line !== undefined ? closeDrift : undefined,
+      units: input.amount / 100,
       description: input.description,
       sportsbook: input.sportsbook,
       prop_description: input.prop_description,

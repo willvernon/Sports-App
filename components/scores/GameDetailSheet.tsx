@@ -14,9 +14,14 @@ import type { Game } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { AddBetSheet } from "@/components/bets/AddBetSheet";
 import { useGameDetails } from "@/lib/hooks/useGameDetails";
+import { useGamePro } from "@/lib/hooks/usePro";
 import { GameDetailHeader } from "@/components/scores/GameDetailHeader";
 import { HeadToHeadCompare } from "@/components/scores/HeadToHeadCompare";
 import { PlayerStats } from "@/components/scores/PlayerStats";
+import { MarketBoardPanel } from "@/components/pro/MarketBoardPanel";
+import { PlayByPlayStrip } from "@/components/pro/PlayByPlayStrip";
+import { H2HSeriesPanel } from "@/components/pro/H2HSeriesPanel";
+import { KeyMatchupsPanel } from "@/components/pro/KeyMatchupsPanel";
 
 interface GameDetailSheetProps {
   game: Game | null;
@@ -42,6 +47,8 @@ export function GameDetailSheet({
     isLoading: detailsLoading,
     isError: detailsError,
   } = useGameDetails(resolvedGameId);
+
+  const { data: pro } = useGamePro(resolvedGameId);
 
   if (!game) {
     return null;
@@ -79,6 +86,22 @@ export function GameDetailSheet({
     />
   );
 
+  const markets = pro ? (
+    <MarketBoardPanel markets={pro.markets} />
+  ) : (
+    <div className="rounded-2xl bg-white/[0.04] px-4 py-8 text-center text-sm text-muted-foreground">
+      Loading markets…
+    </div>
+  );
+
+  const intel = (
+    <div className="space-y-4">
+      {pro && <KeyMatchupsPanel rows={pro.keyMatchups} />}
+      {pro && <H2HSeriesPanel series={pro.h2h} />}
+      {pro && <PlayByPlayStrip events={pro.playByPlay} />}
+    </div>
+  );
+
   const addBetButton = (
     <Button onClick={() => setShowAddBet(true)} className="min-h-[44px] w-full">
       <Plus className="mr-2 h-4 w-4" />
@@ -89,12 +112,6 @@ export function GameDetailSheet({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        {/*
-          Grows with the screen instead of staying a phone-width modal on a
-          desktop. At lg there is room to drop the tabs entirely and show the
-          comparison and the box score side by side, which is the whole point:
-          on a big screen nobody should have to toggle to see both.
-        */}
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto lg:max-w-5xl xl:max-w-6xl">
           <DialogHeader>
             <div className="flex items-center justify-between pr-12">
@@ -130,14 +147,22 @@ export function GameDetailSheet({
             onNavigateAway={() => onOpenChange(false)}
           />
 
-          {/* Desktop: everything at once, no tabs. */}
-          <div className="hidden lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+          {/* Desktop: three columns — compare + intel | markets | box */}
+          <div className="hidden lg:grid lg:grid-cols-3 lg:items-start lg:gap-5">
             <div className="space-y-4">
               <h3 className="px-1 text-sm font-semibold text-muted-foreground">
                 Head-to-head
               </h3>
               {compare}
+              {intel}
               {addBetButton}
+            </div>
+
+            <div className="min-w-0 space-y-4">
+              <h3 className="px-1 text-sm font-semibold text-muted-foreground">
+                Markets
+              </h3>
+              {markets}
             </div>
 
             <div className="min-w-0 space-y-4">
@@ -148,15 +173,22 @@ export function GameDetailSheet({
             </div>
           </div>
 
-          {/* Mobile: tabs, because there genuinely isn't room. */}
+          {/* Mobile: tabs including Markets */}
           <Tabs defaultValue="overview" className="w-full lg:hidden">
             <TabsList className="w-full">
               <TabsTrigger value="overview">Overview</TabsTrigger>
+              <TabsTrigger value="markets">Markets</TabsTrigger>
               <TabsTrigger value="stats">Stats</TabsTrigger>
             </TabsList>
 
             <TabsContent value="overview" className="space-y-4">
               {compare}
+              {intel}
+              {addBetButton}
+            </TabsContent>
+
+            <TabsContent value="markets" className="space-y-4">
+              {markets}
               {addBetButton}
             </TabsContent>
 

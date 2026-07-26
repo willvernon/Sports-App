@@ -205,6 +205,15 @@ export interface UserBet {
   prop_description?: string;
   prop_target?: string;
   prop_value?: number;
+  /** Odds when the ticket was written — for close-line value. */
+  open_odds?: number;
+  /** Line when the ticket was written. */
+  open_line?: number;
+  /** Closing market odds (mock or from odds feed). */
+  closing_odds?: number;
+  closing_line?: number;
+  /** Stake in units (1u = bankroll slice); amount remains dollars. */
+  units?: number;
 }
 
 export interface UserWatchlist {
@@ -488,6 +497,301 @@ export interface CompareSide {
   subtitle: string;
   logo?: string;
   metrics: RankedMetric[];
+}
+
+/* -------------------------------------------------------------------------- */
+/* Pro layer — matchup, usage, injury, markets, journal                       */
+/* -------------------------------------------------------------------------- */
+
+export type InjuryStatus =
+  | "healthy"
+  | "probable"
+  | "questionable"
+  | "doubtful"
+  | "out"
+  | "IR";
+
+export interface PlayerInjury {
+  status: InjuryStatus;
+  detail?: string;
+  /** Short practice / report note, e.g. "Limited Wed". */
+  practiceNote?: string;
+  updatedAt: string;
+}
+
+/**
+ * Opportunity metrics — counting stats without usage lie.
+ * Rates are 0–100 unless noted.
+ */
+export interface PlayerUsage {
+  gamesSampled: number;
+  snapPct?: number;
+  routePct?: number;
+  targetShare?: number;
+  carryShare?: number;
+  redZoneTargets?: number;
+  redZoneCarries?: number;
+  timeOfPossShare?: number;
+  /** Basketball usage rate. */
+  usageRate?: number;
+  /** Rank among position for primary usage metric (1 = highest). */
+  usageRank?: number;
+  usagePool?: number;
+}
+
+export interface SituationSplitRow {
+  label: string;
+  value: string;
+  /** Optional sublabel, e.g. "8 GP". */
+  detail?: string;
+}
+
+/** Betting-relevant situation splits (vs top defenses, favorite, etc.). */
+export interface PlayerSituationSplits {
+  playerId: string;
+  rows: SituationSplitRow[];
+  sampleNote: string;
+  updatedAt: string;
+}
+
+export interface PlayerTrendFlag {
+  kind: "hot" | "cold" | "regression" | "breakout";
+  label: string;
+  detail: string;
+}
+
+export interface PlayerTrends {
+  playerId: string;
+  /** L5 average vs season average residual for primary rate stat. */
+  l5VsSeason: { label: string; l5: string; season: string; delta: string };
+  expectedFpts?: number;
+  actualFpts?: number;
+  flags: PlayerTrendFlag[];
+  sampleNote: string;
+}
+
+/**
+ * Next (or current) opponent context for a player — the question both nerds
+ * and bettors open a player page to answer.
+ */
+export interface NextMatchup {
+  gameId?: string;
+  opponentAbbr: string;
+  opponentLogo?: string;
+  homeAway: "home" | "away";
+  scheduledDate?: string;
+  status?: GameStatus;
+  /** e.g. "Pass D vs QB". */
+  defenseLabel: string;
+  defenseRank: number;
+  defensePool: number;
+  /** Points / yards allowed rank context. */
+  defenseMetric: string;
+  defenseMetricValue: string;
+  paceRank?: number;
+  impliedTeamTotal?: number;
+  gameTotal?: number;
+  spread?: number;
+  weather?: GameWeather;
+  sampleNote: string;
+}
+
+export interface DepthChartSlot {
+  playerId: string;
+  name: string;
+  shortName: string;
+  jersey?: string;
+  depth: number;
+  /** Projected snap % if starter. */
+  projectedSnapPct?: number;
+  injury?: InjuryStatus;
+  /** Bump if the player above is out. */
+  snapIfStarterOut?: number;
+}
+
+export interface DepthChartGroup {
+  position: string;
+  slots: DepthChartSlot[];
+}
+
+export interface TeamInjuryReport {
+  teamId: string;
+  entries: Array<{
+    playerId: string;
+    name: string;
+    position: string;
+    injury: PlayerInjury;
+  }>;
+  updatedAt: string;
+}
+
+export interface OddsPoint {
+  /** ISO timestamp. */
+  at: string;
+  /** Label for axis, e.g. "Open", "1h", "Now". */
+  label: string;
+  spread?: number;
+  total?: number;
+  homeMl?: number;
+  awayMl?: number;
+}
+
+export interface BookQuote {
+  book: string;
+  homeMl?: number;
+  awayMl?: number;
+  spread?: number;
+  spreadOdds?: number;
+  total?: number;
+  overOdds?: number;
+  underOdds?: number;
+  isBestHomeMl?: boolean;
+  isBestAwayMl?: boolean;
+  isBestSpread?: boolean;
+  isBestTotal?: boolean;
+}
+
+export interface MarketBoard {
+  gameId: string;
+  movement: OddsPoint[];
+  books: BookQuote[];
+  /** Simple model: season offense vs defense → projected total. */
+  modelTotal?: number;
+  modelSpread?: number;
+  public: {
+    homeBetPct: number;
+    homeMoneyPct: number;
+    /** True when money and tickets diverge sharply. */
+    sharpLean?: "home" | "away" | "over" | "under";
+    source: "implied" | "consensus";
+  };
+  kalshi?: Array<{
+    title: string;
+    yesCents: number;
+    volume?: number;
+  }>;
+  sampleNote: string;
+  updatedAt: string;
+}
+
+export interface PlayEvent {
+  id: string;
+  quarter: string;
+  clock?: string;
+  teamAbbr: string;
+  summary: string;
+  /** Scoring play flag. */
+  isScore?: boolean;
+  homeScore?: number;
+  awayScore?: number;
+}
+
+export interface H2HMeeting {
+  date: string;
+  homeAbbr: string;
+  awayAbbr: string;
+  homeScore: number;
+  awayScore: number;
+  spreadClose?: number;
+  totalClose?: number;
+  /** Did home cover? */
+  homeCovered?: boolean;
+  wentOver?: boolean;
+}
+
+export interface H2HSeries {
+  homeAbbr: string;
+  awayAbbr: string;
+  meetings: H2HMeeting[];
+  homeWins: number;
+  awayWins: number;
+  homeAts?: string;
+  overUnder?: string;
+  sampleNote: string;
+}
+
+export interface KeyMatchupRow {
+  label: string;
+  leftName: string;
+  leftValue: string;
+  rightName: string;
+  rightValue: string;
+  edge?: "left" | "right" | "even";
+}
+
+export interface GameProContext {
+  gameId: string;
+  markets: MarketBoard;
+  playByPlay: PlayEvent[];
+  h2h: H2HSeries;
+  keyMatchups: KeyMatchupRow[];
+  sampleNote: string;
+}
+
+export interface BetJournalStats {
+  totalBets: number;
+  pending: number;
+  graded: number;
+  wins: number;
+  losses: number;
+  pushes: number;
+  winPct: number;
+  /** Dollar P/L. */
+  netProfit: number;
+  /** Risked dollars on graded bets. */
+  totalRisked: number;
+  roiPct: number;
+  unitsNet: number;
+  /** Average close-line value in points (spreads/totals) or cents (ML). */
+  avgClv: number;
+  byType: Array<{
+    betType: string;
+    bets: number;
+    net: number;
+    roiPct: number;
+  }>;
+  byLeague: Array<{
+    league: string;
+    bets: number;
+    net: number;
+    roiPct: number;
+  }>;
+}
+
+/** Live cover / settle-if-now for a pending ticket mid-game. */
+export interface LiveTicketState {
+  /** -1 lost-if-now, 0 push-ish / too early, 1 winning-if-now */
+  coverIfNow: -1 | 0 | 1;
+  label: string;
+  detail: string;
+  /** 0–100 rough probability the bet cashes, when estimable. */
+  cashProbability?: number;
+  currentMargin?: number;
+}
+
+export interface DataProvenance {
+  source: string;
+  updatedAt: string;
+  sampleNote: string;
+}
+
+export interface PlayerProBundle {
+  playerId: string;
+  injury: PlayerInjury;
+  usage: PlayerUsage;
+  matchup: NextMatchup | null;
+  trends: PlayerTrends;
+  situationSplits: PlayerSituationSplits;
+  advanced: RankedMetric[];
+  provenance: DataProvenance;
+}
+
+export interface TeamProBundle {
+  teamId: string;
+  depthChart: DepthChartGroup[];
+  injuries: TeamInjuryReport;
+  advanced: RankedMetric[];
+  provenance: DataProvenance;
 }
 
 // API Response types
