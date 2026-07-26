@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ChevronLeft, ArrowLeftRight, Plus } from "lucide-react";
+import { ChevronLeft, ArrowLeftRight } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AdaptiveSection } from "@/components/layout/AdaptiveSection";
@@ -15,7 +15,6 @@ import { SplitsTable } from "@/components/stats/SplitsTable";
 import { FantasySeries } from "@/components/stats/FantasySeries";
 import { CareerTable } from "@/components/stats/CareerTable";
 import { CompareSheet } from "@/components/stats/CompareSheet";
-import { PlayerPropSheet } from "@/components/bets/PlayerPropSheet";
 import { NextMatchupCard } from "@/components/pro/NextMatchupCard";
 import { UsagePanel } from "@/components/pro/UsagePanel";
 import { TrendsPanel } from "@/components/pro/TrendsPanel";
@@ -30,7 +29,6 @@ import {
   usePlayerSplits,
 } from "@/lib/hooks/usePlayer";
 import { usePlayerPro } from "@/lib/hooks/usePro";
-import { useGames } from "@/lib/hooks/useGames";
 import { cn } from "@/lib/utils";
 import { teamCssColor, teamCssColorAlpha } from "@/lib/utils/teamColors";
 import type { RankedMetric } from "@/lib/types";
@@ -90,7 +88,6 @@ export default function PlayerPage() {
   const id = typeof params.id === "string" ? params.id : null;
   const [tab, setTab] = useState<Tab>("games");
   const [compareOpen, setCompareOpen] = useState(false);
-  const [propOpen, setPropOpen] = useState(false);
 
   const { data: player, isLoading, isError } = usePlayer(id);
   const { data: performances = [], isLoading: perfsLoading } =
@@ -99,19 +96,6 @@ export default function PlayerPage() {
   const { data: fantasy } = usePlayerFantasy(id);
   const { data: career = [] } = usePlayerCareer(id);
   const { data: pro } = usePlayerPro(id);
-  const { data: upcomingData } = useGames(
-    "all",
-    "upcoming",
-    "all",
-    player?.teamId
-  );
-  const { data: todayData } = useGames("all", "today", "all", player?.teamId);
-
-  const teamGames = useMemo(() => {
-    const today = todayData?.games ?? [];
-    const upcoming = upcomingData?.games ?? [];
-    return [...today, ...upcoming];
-  }, [todayData, upcomingData]);
 
   const lastFpts = useMemo(
     () =>
@@ -137,8 +121,6 @@ export default function PlayerPage() {
 
   const advancedMetrics = pro?.advanced ?? [];
 
-  const fallbackGameId = performances.find((p) => p.gameId)?.gameId;
-
   return (
     <AppShell width="feed" className="space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -151,25 +133,15 @@ export default function PlayerPage() {
           Back
         </button>
         {player && (
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setPropOpen(true)}
-              className="flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-            >
-              <Plus className="h-4 w-4" />
-              <span className="max-[380px]:sr-only">Add prop</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setCompareOpen(true)}
-              className="flex min-h-[44px] items-center gap-1.5 rounded-full bg-white/5 px-3 text-sm font-medium hover:bg-white/10"
-              aria-label="Compare players"
-            >
-              <ArrowLeftRight className="h-4 w-4" />
-              <span className="hidden sm:inline">Compare</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setCompareOpen(true)}
+            className="flex min-h-[44px] items-center gap-1.5 rounded-full bg-white/5 px-3 text-sm font-medium hover:bg-white/10"
+            aria-label="Compare players"
+          >
+            <ArrowLeftRight className="h-4 w-4" />
+            Compare
+          </button>
         )}
       </div>
 
@@ -354,14 +326,6 @@ export default function PlayerPage() {
             leftId={player.id}
             leftName={player.shortName}
             league={player.league}
-          />
-
-          <PlayerPropSheet
-            player={player}
-            games={teamGames}
-            fallbackGameId={fallbackGameId}
-            open={propOpen}
-            onOpenChange={setPropOpen}
           />
         </>
       )}

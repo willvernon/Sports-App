@@ -17,7 +17,7 @@ export const LEAGUES: { value: League; label: string }[] = [
  * `icon` is intentionally a string key rather than a component so this module
  * stays free of React imports and can be used server-side.
  */
-export type NavIconKey = "scores" | "search" | "bets" | "profile";
+export type NavIconKey = "scores" | "search" | "profile";
 
 export interface NavItem {
   href: string;
@@ -29,6 +29,10 @@ export interface NavItem {
   showInBottomNav: boolean;
 }
 
+/**
+ * Personal bet tracking (/bets) is parked for now so nav stays focused on
+ * scores + stats. Lib + routes remain for a later restore.
+ */
 export const NAV_ITEMS: NavItem[] = [
   {
     href: "/scores",
@@ -40,7 +44,6 @@ export const NAV_ITEMS: NavItem[] = [
     showInBottomNav: true,
   },
   { href: "/search", label: "Search", icon: "search", showInBottomNav: true },
-  { href: "/bets", label: "Bets", icon: "bets", showInBottomNav: true },
   { href: "/profile", label: "Profile", icon: "profile", showInBottomNav: true },
 ];
 

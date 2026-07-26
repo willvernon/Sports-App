@@ -1,4 +1,4 @@
-import { Home, Search, TrendingUp, User, type LucideIcon } from "lucide-react";
+import { Home, Search, User, type LucideIcon } from "lucide-react";
 import type { NavIconKey } from "@/lib/constants";
 
 /**
@@ -10,6 +10,5 @@ import type { NavIconKey } from "@/lib/constants";
 export const NAV_ICONS: Record<NavIconKey, LucideIcon> = {
   scores: Home,
   search: Search,
-  bets: TrendingUp,
   profile: User,
 };

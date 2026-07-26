@@ -14,7 +14,6 @@ import { GameCard } from "@/components/scores/GameCard";
 import { FantasyBin } from "@/components/fantasy/FantasyBin";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useGames } from "@/lib/hooks/useGames";
-import { useBets } from "@/lib/hooks/useBets";
 import { useFantasyRoster } from "@/lib/hooks/useFantasyRoster";
 import { useToggleWatch } from "@/lib/hooks/useToggleWatch";
 import { useProfile } from "@/lib/hooks/useProfile";
@@ -26,11 +25,6 @@ const GameDetailSheet = dynamic(
     import("@/components/scores/GameDetailSheet").then(
       (mod) => mod.GameDetailSheet
     ),
-  { ssr: false }
-);
-
-const BetCarousel = dynamic(
-  () => import("@/components/bets/BetCarousel").then((mod) => mod.BetCarousel),
   { ssr: false }
 );
 
@@ -94,7 +88,6 @@ function ScoresContent() {
     effectiveFilter,
     teamId
   );
-  const { data: betsData } = useBets();
   const { data: fantasyPlayers, isLoading: fantasyLoading } = useFantasyRoster();
   const { data: teams } = useQuery({
     queryKey: ["teams"],
@@ -106,9 +99,6 @@ function ScoresContent() {
 
   const games = useMemo(() => gamesData?.games ?? [], [gamesData?.games]);
   const watchlist = gamesData?.watchlist ?? [];
-  const activeBets = (betsData?.bets ?? []).filter(
-    (bet) => bet.status === "pending"
-  );
 
   const selectedGame =
     selectedGameId == null
@@ -184,80 +174,63 @@ function ScoresContent() {
         )}
 
         {/*
-          Games first, always.
-          The whole point of the app is to open it and see the slate, so
-          nothing outranks the grid. Fantasy and active bets are useful but
-          secondary: on a wide screen they sit in a side rail where they cost no
-          vertical space at all, and below `xl` they drop underneath the games
-          rather than pushing them off the first screen.
+          Games first, always. Personal bet tracking is parked — the slate and
+          fantasy glance are the whole job of this page for now.
         */}
-        <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_356px] xl:items-start xl:gap-6">
-          <div className="space-y-4">
-            {/*
-              Controls stack on mobile and share a line from lg when they fit.
-              They *wrap* rather than compress: a chip row squeezed into a
-              scroll container hides options behind a gesture, which is the
-              opposite of one-tap. Wrapping to a second line costs ~44px and
-              keeps every option visible.
-            */}
-            <div className="space-y-3 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4 lg:gap-y-3 lg:space-y-0">
-              {!teamId && (
-                <>
-                  <SportSelector
-                    value={sport}
-                    onChange={(value) => replaceParams({ sport: value })}
-                  />
-                  <GamesFilterMenu
-                    filter={filter}
-                    onFilterChange={(value) => replaceParams({ filter: value })}
-                  />
-                </>
-              )}
-
-              <div className="lg:ml-auto lg:w-[320px]">
-                <PeriodTabs
-                  value={dateScope}
-                  onChange={(value) => replaceParams({ scope: value })}
+        <div className="space-y-4">
+          {/*
+            Controls stack on mobile and share a line from lg when they fit.
+            They *wrap* rather than compress: a chip row squeezed into a
+            scroll container hides options behind a gesture, which is the
+            opposite of one-tap. Wrapping to a second line costs ~44px and
+            keeps every option visible.
+          */}
+          <div className="space-y-3 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4 lg:gap-y-3 lg:space-y-0">
+            {!teamId && (
+              <>
+                <SportSelector
+                  value={sport}
+                  onChange={(value) => replaceParams({ sport: value })}
                 />
-              </div>
-            </div>
+                <GamesFilterMenu
+                  filter={filter}
+                  onFilterChange={(value) => replaceParams({ filter: value })}
+                />
+              </>
+            )}
 
-            <section aria-label="Games">
-              {gamesLoading ? (
-                <GameGrid>
-                  {Array.from({ length: 8 }).map((_, i) => (
-                    <Skeleton key={i} className="h-[188px] w-full rounded-2xl" />
-                  ))}
-                </GameGrid>
-              ) : games.length === 0 ? (
-                <EmptyState filter={filter} />
-              ) : (
-                <GameGrid>
-                  {games.map((game) => (
-                    <GameCard
-                      key={game.id}
-                      game={game}
-                      isWatching={watchlist.includes(game.id)}
-                      onToggleWatch={() => toggleWatch.mutate(game.id)}
-                      onClick={() => setSelectedGameId(game.id)}
-                      showLeagueBadge={showLeagueBadge}
-                    />
-                  ))}
-                </GameGrid>
-              )}
-            </section>
+            <div className="lg:ml-auto lg:w-[320px]">
+              <PeriodTabs
+                value={dateScope}
+                onChange={(value) => replaceParams({ scope: value })}
+              />
+            </div>
           </div>
 
-          {/*
-            Side rail on xl, stacked below the games everywhere narrower.
-            `min-w-0` + `overflow-hidden` contain the carousels inside: both use
-            a `-mx-4` bleed sized for the page gutter, which doesn't exist in a
-            grid column. They still scroll internally, they just stop painting
-            outside the rail.
-          */}
-          <aside className="mt-6 min-w-0 space-y-4 xl:sticky xl:top-24 xl:mt-0 xl:overflow-hidden">
-            {activeBets.length > 0 && <BetCarousel bets={activeBets} />}
-          </aside>
+          <section aria-label="Games">
+            {gamesLoading ? (
+              <GameGrid>
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <Skeleton key={i} className="h-[188px] w-full rounded-2xl" />
+                ))}
+              </GameGrid>
+            ) : games.length === 0 ? (
+              <EmptyState filter={filter} />
+            ) : (
+              <GameGrid>
+                {games.map((game) => (
+                  <GameCard
+                    key={game.id}
+                    game={game}
+                    isWatching={watchlist.includes(game.id)}
+                    onToggleWatch={() => toggleWatch.mutate(game.id)}
+                    onClick={() => setSelectedGameId(game.id)}
+                    showLeagueBadge={showLeagueBadge}
+                  />
+                ))}
+              </GameGrid>
+            )}
+          </section>
         </div>
       </AppShell>
 
