@@ -184,24 +184,26 @@ export default function TeamPage() {
               </div>
             </header>
 
-            {/* Record and streak — the plain facts, never behind a tab. */}
-            <StatStrip
-              metrics={[
-                ...overviewMetrics,
-                ...(pro?.advanced ?? []),
-              ]}
-              variant="rank"
-            />
+            {/* Plain facts first — record / streak only. */}
+            <StatStrip metrics={overviewMetrics} />
 
             {/*
               Offence and defence lead the page. "How do they actually play"
-              is the question a team page exists to answer, so it sits above
-              everything else rather than behind a tab or a scroll.
+              is the question a team page exists to answer.
             */}
             <LeagueBenchmarkPanel
               splits={benchmarks}
               isLoading={benchmarksLoading}
             />
+
+            {pro?.advanced && pro.advanced.length > 0 && (
+              <section aria-label="Advanced team metrics">
+                <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">
+                  Advanced
+                </h2>
+                <StatStrip metrics={pro.advanced} variant="rank" />
+              </section>
+            )}
 
             {pro?.injuries && pro.injuries.entries.length > 0 && (
               <section aria-label="Injury report">
@@ -213,15 +215,12 @@ export default function TeamPage() {
                     <Link
                       key={e.playerId}
                       href={`/players/${e.playerId}`}
-                      className="flex items-center gap-2 rounded-full bg-white/[0.05] px-3 py-1.5 text-xs hover:bg-white/10"
+                      className="flex min-h-[36px] items-center gap-2 rounded-full bg-white/[0.05] px-3 py-1.5 text-xs hover:bg-white/10"
                     >
                       <span className="font-semibold">
-                        {e.position} {e.name}
+                        {e.position} {e.name.split(" ").slice(-1)[0]}
                       </span>
-                      <InjuryBadge
-                        status={e.injury.status}
-                        detail={e.injury.detail}
-                      />
+                      <InjuryBadge status={e.injury.status} />
                     </Link>
                   ))}
                 </div>

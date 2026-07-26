@@ -18,21 +18,20 @@ export function SituationSplits({
       <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
         Situation splits
       </h3>
-      <div className="space-y-1">
+      {/* Dense 2-col grid scans faster than a tall single column. */}
+      <div className="grid grid-cols-2 gap-1.5">
         {splits.rows.map((row) => (
           <div
             key={row.label}
-            className="flex items-center justify-between gap-2 rounded-xl bg-black/25 px-3 py-2"
+            className="rounded-xl bg-black/25 px-2.5 py-2"
           >
-            <div className="min-w-0">
-              <div className="text-sm font-medium">{row.label}</div>
-              {row.detail && (
-                <div className="text-[10px] text-muted-foreground">
-                  {row.detail}
-                </div>
-              )}
+            <div className="text-[10px] font-medium text-muted-foreground">
+              {row.label}
+              {row.detail ? (
+                <span className="font-normal opacity-80"> · {row.detail}</span>
+              ) : null}
             </div>
-            <div className="shrink-0 text-sm font-bold tabular-nums">
+            <div className="mt-0.5 text-sm font-bold tabular-nums">
               {row.value}
             </div>
           </div>

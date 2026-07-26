@@ -122,10 +122,7 @@ export default function PlayerPage() {
     [performances]
   );
 
-  /**
-   * Season story above the fold: ranked counting stats + FPTS/G.
-   * GP lives in the hero meta so the strip stays a pure production line.
-   */
+  /** Counting line + FPTS only — advanced lives in its own strip below. */
   const seasonMetrics = useMemo((): RankedMetric[] => {
     if (!player) return [];
     const metrics = [...player.seasonStats.metrics];
@@ -135,11 +132,10 @@ export default function PlayerPage() {
         value: String(fantasy.avgPoints),
       });
     }
-    if (pro?.advanced?.length) {
-      metrics.push(...pro.advanced.slice(0, 3));
-    }
     return metrics;
-  }, [player, fantasy, pro]);
+  }, [player, fantasy]);
+
+  const advancedMetrics = pro?.advanced ?? [];
 
   const fallbackGameId = performances.find((p) => p.gameId)?.gameId;
 
@@ -255,42 +251,36 @@ export default function PlayerPage() {
                 <span className="text-white/30">·</span>
                 <span>{player.seasonStats.gamesPlayed} GP</span>
               </Link>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {pro?.injury && (
+              {pro?.injury && pro.injury.status !== "healthy" && (
+                <div className="mt-2">
                   <InjuryBadge
                     status={pro.injury.status}
                     detail={pro.injury.detail}
                   />
-                )}
-              </div>
+                </div>
+              )}
               <RecentFptsChips values={lastFpts} className="mt-3" />
             </div>
           </header>
 
-          {pro?.matchup && <NextMatchupCard matchup={pro.matchup} />}
-
+          {/*
+            Read order for bettors + nerds:
+            1) who · 2) season line · 3) matchup · 4) log + fantasy ·
+            5) edge / advanced · 6) honesty
+          */}
           <StatStrip
             metrics={seasonMetrics}
             position={player.position}
             variant="rank"
           />
 
-          {/* Edge stack always above the fold on desktop; tabbed on mobile. */}
+          {pro?.matchup && <NextMatchupCard matchup={pro.matchup} />}
+
           <div className="xl:hidden">
             <DashboardTabs tabs={TABS} value={tab} onChange={setTab} />
           </div>
 
-          {/* Usage / trends / situation — full width on desktop, Edge tab on mobile */}
-          <AdaptiveSection id="edge" activeId={tab} title="Edge intel">
-            <div className="grid gap-3 lg:grid-cols-3">
-              {pro?.usage && <UsagePanel usage={pro.usage} />}
-              {pro?.trends && <TrendsPanel trends={pro.trends} />}
-              {pro?.situationSplits && (
-                <SituationSplits splits={pro.situationSplits} />
-              )}
-            </div>
-          </AdaptiveSection>
-
+          {/* Primary workspace: recent games + fantasy */}
           <div className="space-y-4 xl:grid xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start xl:gap-6 xl:space-y-0">
             <AdaptiveSection id="games" activeId={tab} title="Game log">
               <PerformanceList
@@ -325,6 +315,33 @@ export default function PlayerPage() {
               </AdaptiveSection>
             </div>
           </div>
+
+          {/* Secondary depth — after the log so it never pushes production off-screen */}
+          <AdaptiveSection id="edge" activeId={tab} title="Edge intel">
+            <div className="space-y-3">
+              {advancedMetrics.length > 0 && (
+                <div>
+                  <h3 className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Advanced
+                  </h3>
+                  <StatStrip
+                    metrics={advancedMetrics}
+                    position={player.position}
+                    variant="rank"
+                  />
+                </div>
+              )}
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {pro?.usage && <UsagePanel usage={pro.usage} />}
+                {pro?.trends && <TrendsPanel trends={pro.trends} />}
+                {pro?.situationSplits && (
+                  <div className="md:col-span-2 xl:col-span-1">
+                    <SituationSplits splits={pro.situationSplits} />
+                  </div>
+                )}
+              </div>
+            </div>
+          </AdaptiveSection>
 
           {pro?.provenance && (
             <DataHonesty provenance={pro.provenance} className="pb-2" />

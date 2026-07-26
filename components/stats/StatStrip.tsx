@@ -28,14 +28,25 @@ export function StatStrip({
   if (!metrics.length) return null;
 
   if (variant === "rank") {
+    // Prefer even, scannable rows — avoid a lonely 2-tile second row on desktop.
+    const n = metrics.length;
+    const grid =
+      n <= 2
+        ? "grid-cols-2"
+        : n === 3
+          ? "grid-cols-3"
+          : n === 4
+            ? "grid-cols-2 sm:grid-cols-4"
+            : n === 5
+              ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+              : n === 6
+                ? "grid-cols-2 sm:grid-cols-3"
+                : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4";
+
     return (
       <section
         aria-label="Key stats"
-        className={cn(
-          // auto-fit avoids the orphan second-row look of a fixed 4-col grid
-          "grid grid-cols-2 gap-2 sm:grid-cols-3",
-          className
-        )}
+        className={cn("grid gap-2", grid, className)}
       >
         {metrics.map((m) => {
           const tone = metricToneStyles(m.percentile);

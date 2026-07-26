@@ -44,19 +44,28 @@ export function InjuryBadge({
 }) {
   if (status === "healthy") return null;
   const s = STYLES[status];
+  // Full labels read better in hero; chips stay single-letter elsewhere.
+  const full: Record<InjuryStatus, string> = {
+    healthy: "Healthy",
+    probable: "Probable",
+    questionable: "Questionable",
+    doubtful: "Doubtful",
+    out: "Out",
+    IR: "IR",
+  };
   return (
     <span
       title={detail ?? status}
       className={cn(
-        "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+        "inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
         s.className,
         className
       )}
     >
-      {s.label}
+      <span>{detail ? full[status] : s.label}</span>
       {detail ? (
-        <span className="ml-1 font-medium normal-case tracking-normal opacity-90">
-          · {detail}
+        <span className="truncate font-medium normal-case tracking-normal opacity-90">
+          · {detail.replace(/^[^—-]+[—-]\s*/, "")}
         </span>
       ) : null}
     </span>

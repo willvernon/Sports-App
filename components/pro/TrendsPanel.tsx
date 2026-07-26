@@ -30,13 +30,13 @@ export function TrendsPanel({
 
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-xl bg-black/30 px-2.5 py-2">
-          <div className="text-[10px] uppercase text-muted-foreground">
-            L5 {l5.label}
+          <div className="truncate text-[10px] uppercase text-muted-foreground">
+            L5
           </div>
           <div className="text-sm font-bold tabular-nums">{l5.l5}</div>
         </div>
         <div className="rounded-xl bg-black/30 px-2.5 py-2">
-          <div className="text-[10px] uppercase text-muted-foreground">
+          <div className="truncate text-[10px] uppercase text-muted-foreground">
             Season
           </div>
           <div className="text-sm font-bold tabular-nums">{l5.season}</div>
@@ -46,7 +46,7 @@ export function TrendsPanel({
           <div
             className={cn(
               "text-sm font-bold tabular-nums",
-              l5.delta.startsWith("+")
+              l5.delta.startsWith("+") && !l5.delta.startsWith("+0")
                 ? "text-[hsl(var(--above))]"
                 : l5.delta.startsWith("-")
                   ? "text-[hsl(var(--below))]"
@@ -57,23 +57,25 @@ export function TrendsPanel({
           </div>
         </div>
       </div>
+      <p className="mt-1.5 text-[10px] text-muted-foreground">{l5.label}</p>
 
       {typeof trends.expectedFpts === "number" &&
         typeof trends.actualFpts === "number" && (
           <p className="mt-2 text-xs text-muted-foreground">
-            FPTS/G actual{" "}
+            FPTS/G{" "}
             <span className="font-semibold text-foreground">
               {trends.actualFpts}
             </span>
-            {" vs expected "}
+            {" actual vs "}
             <span className="font-semibold text-foreground">
               {trends.expectedFpts}
             </span>
+            {" expected"}
           </p>
         )}
 
       <div className="mt-2 space-y-1.5">
-        {trends.flags.map((f) => (
+        {trends.flags.slice(0, 2).map((f) => (
           <div
             key={f.label}
             className={cn(
@@ -86,9 +88,6 @@ export function TrendsPanel({
           </div>
         ))}
       </div>
-      <p className="mt-2 text-[10px] text-muted-foreground/80">
-        {trends.sampleNote}
-      </p>
     </section>
   );
 }

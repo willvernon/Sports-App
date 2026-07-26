@@ -33,6 +33,25 @@ export function UsagePanel({
   usage: PlayerUsage;
   className?: string;
 }) {
+  const cells = [
+    { label: "Snap %", value: usage.snapPct },
+    { label: "Route %", value: usage.routePct },
+    { label: "Target share", value: usage.targetShare },
+    { label: "Carry share", value: usage.carryShare },
+    { label: "USG%", value: usage.usageRate },
+    { label: "TOP share", value: usage.timeOfPossShare },
+    {
+      label: "RZ targets",
+      value: usage.redZoneTargets,
+      suffix: "" as const,
+    },
+    {
+      label: "RZ carries",
+      value: usage.redZoneCarries,
+      suffix: "" as const,
+    },
+  ].filter((c) => c.value !== undefined);
+
   return (
     <section
       aria-label="Usage and opportunity"
@@ -40,10 +59,10 @@ export function UsagePanel({
     >
       <div className="mb-2 flex items-baseline justify-between gap-2">
         <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-          Usage & opportunity
+          Usage
         </h3>
         <span className="text-[10px] tabular-nums text-muted-foreground">
-          {usage.gamesSampled} GP sample
+          {usage.gamesSampled} GP
           {typeof usage.usageRank === "number" && (
             <>
               {" · "}#{usage.usageRank}
@@ -52,23 +71,20 @@ export function UsagePanel({
           )}
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <Cell label="Snap %" value={usage.snapPct} />
-        <Cell label="Route %" value={usage.routePct} />
-        <Cell label="Target share" value={usage.targetShare} />
-        <Cell label="Carry share" value={usage.carryShare} />
-        <Cell label="USG%" value={usage.usageRate} />
-        <Cell label="TOP share" value={usage.timeOfPossShare} />
-        <Cell
-          label="RZ targets"
-          value={usage.redZoneTargets}
-          suffix=""
-        />
-        <Cell
-          label="RZ carries"
-          value={usage.redZoneCarries}
-          suffix=""
-        />
+      <div
+        className={cn(
+          "grid gap-2",
+          cells.length <= 3 ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-3"
+        )}
+      >
+        {cells.map((c) => (
+          <Cell
+            key={c.label}
+            label={c.label}
+            value={c.value}
+            suffix={c.suffix ?? "%"}
+          />
+        ))}
       </div>
     </section>
   );

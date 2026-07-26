@@ -581,6 +581,8 @@ export interface NextMatchup {
   homeAway: "home" | "away";
   scheduledDate?: string;
   status?: GameStatus;
+  /** Upcoming slate vs last completed game used as fallback context. */
+  context: "next" | "last";
   /** e.g. "Pass D vs QB". */
   defenseLabel: string;
   defenseRank: number;

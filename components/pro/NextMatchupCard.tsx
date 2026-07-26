@@ -12,28 +12,34 @@ export function NextMatchupCard({
   matchup: NextMatchup;
   className?: string;
 }) {
-  // Lower defense rank is harder — invert percentile-ish for color
+  // Tough defense (rank 1) is bad for the offensive player → amber-ish.
   const toughness =
     matchup.defensePool > 1
       ? ((matchup.defensePool - matchup.defenseRank) /
           (matchup.defensePool - 1)) *
         100
       : 50;
-  // Facing a tough D (rank 1) should feel "below" for the offensive player
   const tone = metricToneStyles(100 - toughness);
+  const title = matchup.context === "last" ? "Last opponent" : "Next matchup";
+  const vs = matchup.homeAway === "home" ? "vs" : "@";
 
   return (
     <section
-      aria-label="Next matchup"
+      aria-label={title}
       className={cn("rounded-2xl bg-white/[0.04] p-3.5", className)}
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
         <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-          Next matchup
+          {title}
         </h3>
         {matchup.status === "live" && (
           <span className="rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-red-400">
             Live
+          </span>
+        )}
+        {matchup.status === "final" && matchup.context === "last" && (
+          <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">
+            Final
           </span>
         )}
       </div>
@@ -54,8 +60,8 @@ export function NextMatchupCard({
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <div className="text-base font-bold">
-            {matchup.homeAway === "home" ? "vs" : "@"} {matchup.opponentAbbr}
+          <div className="text-base font-bold tracking-tight">
+            {vs} {matchup.opponentAbbr}
           </div>
           {matchup.scheduledDate && (
             <div className="text-xs text-muted-foreground">
@@ -63,15 +69,12 @@ export function NextMatchupCard({
             </div>
           )}
         </div>
-      </div>
-
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="rounded-xl bg-black/30 px-2.5 py-2">
+        <div className="shrink-0 text-right">
           <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
             {matchup.defenseLabel}
           </div>
           <div
-            className="text-sm font-bold tabular-nums"
+            className="text-lg font-bold tabular-nums leading-none"
             style={tone.color ? { color: tone.color } : undefined}
           >
             #{matchup.defenseRank}
@@ -80,6 +83,9 @@ export function NextMatchupCard({
             </span>
           </div>
         </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
         <div className="rounded-xl bg-black/30 px-2.5 py-2">
           <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
             {matchup.defenseMetric}
@@ -101,7 +107,7 @@ export function NextMatchupCard({
         {typeof matchup.gameTotal === "number" && (
           <div className="rounded-xl bg-black/30 px-2.5 py-2">
             <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-              Game total
+              {matchup.context === "last" ? "Closing total" : "Game total"}
             </div>
             <div className="text-sm font-bold tabular-nums">
               {matchup.gameTotal}
@@ -111,6 +117,16 @@ export function NextMatchupCard({
                   {matchup.spread}
                 </span>
               )}
+            </div>
+          </div>
+        )}
+        {typeof matchup.paceRank === "number" && (
+          <div className="rounded-xl bg-black/30 px-2.5 py-2 sm:col-span-1">
+            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              Pace rank
+            </div>
+            <div className="text-sm font-bold tabular-nums">
+              #{matchup.paceRank}
             </div>
           </div>
         )}
@@ -125,7 +141,9 @@ export function NextMatchupCard({
         </p>
       )}
       {matchup.weather?.is_indoor && (
-        <p className="mt-2 text-[11px] text-muted-foreground">Indoor · weather N/A</p>
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          Indoor · weather N/A
+        </p>
       )}
 
       <p className="mt-2 text-[10px] text-muted-foreground/80">

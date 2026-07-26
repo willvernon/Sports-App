@@ -166,30 +166,48 @@ export function getPlayerUsage(playerId: string): PlayerUsage {
 /* Next matchup                                                               */
 /* -------------------------------------------------------------------------- */
 
-function nextGameForTeam(teamId: string): Game | null {
-  const now = Date.now();
-  const candidates = GAMES.filter(
-    (g) =>
-      (g.home_team_id === teamId || g.away_team_id === teamId) &&
-      (g.status === "scheduled" || g.status === "live")
-  ).sort(
-    (a, b) =>
-      new Date(a.scheduled_date).getTime() - new Date(b.scheduled_date).getTime()
+function gamesForTeam(teamId: string): Game[] {
+  return GAMES.filter(
+    (g) => g.home_team_id === teamId || g.away_team_id === teamId
   );
-  // Prefer live, then soonest scheduled.
-  const live = candidates.find((g) => g.status === "live");
-  if (live) return live;
-  const upcoming = candidates.find(
-    (g) => new Date(g.scheduled_date).getTime() >= now - 3 * 3600_000
-  );
-  return upcoming ?? candidates[0] ?? null;
+}
+
+/** Prefer live → soonest scheduled → most recent final. */
+function resolveMatchupGame(teamId: string): { game: Game; context: "next" | "last" } | null {
+  const teamGames = gamesForTeam(teamId);
+  if (!teamGames.length) return null;
+
+  const live = teamGames.find((g) => g.status === "live");
+  if (live) return { game: live, context: "next" };
+
+  const upcoming = teamGames
+    .filter((g) => g.status === "scheduled")
+    .sort(
+      (a, b) =>
+        new Date(a.scheduled_date).getTime() -
+        new Date(b.scheduled_date).getTime()
+    );
+  if (upcoming[0]) return { game: upcoming[0], context: "next" };
+
+  const recent = teamGames
+    .filter((g) => g.status === "final")
+    .sort(
+      (a, b) =>
+        new Date(b.scheduled_date).getTime() -
+        new Date(a.scheduled_date).getTime()
+    );
+  if (recent[0]) return { game: recent[0], context: "last" };
+  return null;
 }
 
 export function getPlayerMatchup(playerId: string): NextMatchup | null {
   const player = resolvePlayer(playerId);
   if (!player) return null;
 
-  const game = nextGameForTeam(player.teamId);
+  const resolved = resolveMatchupGame(player.teamId);
+  if (!resolved) return null;
+
+  const { game, context } = resolved;
   const seed = hash(`mu-${playerId}`);
   const pos = player.position;
 
@@ -204,23 +222,9 @@ export function getPlayerMatchup(playerId: string): NextMatchup | null {
   const defensePool =
     player.league === "NBA" || player.league === "CBB" ? 30 : 32;
 
-  if (!game) {
-    return {
-      opponentAbbr: "TBD",
-      homeAway: "home",
-      defenseLabel,
-      defenseRank,
-      defensePool,
-      defenseMetric: "Yds allowed/g",
-      defenseMetricValue: (180 + (seed % 80)).toString(),
-      sampleNote: "No upcoming game on mock slate — ranks still season-based.",
-    };
-  }
-
   const isHome = game.home_team_id === player.teamId;
   const opp = isHome ? game.away_team : game.home_team;
   const spread = game.odds_spread;
-  // Implied team total from total ± spread/2
   let impliedTeamTotal: number | undefined;
   if (typeof game.odds_total === "number" && typeof spread === "number") {
     const homeImplied = game.odds_total / 2 - spread / 2;
@@ -236,6 +240,7 @@ export function getPlayerMatchup(playerId: string): NextMatchup | null {
     homeAway: isHome ? "home" : "away",
     scheduledDate: game.scheduled_date,
     status: game.status,
+    context,
     defenseLabel,
     defenseRank,
     defensePool,
@@ -250,11 +255,21 @@ export function getPlayerMatchup(playerId: string): NextMatchup | null {
       (seed % 50)
     ).toFixed(1),
     paceRank: 1 + (seed % defensePool),
-    impliedTeamTotal,
+    impliedTeamTotal: context === "next" ? impliedTeamTotal : undefined,
     gameTotal: game.odds_total,
-    spread: isHome ? spread : spread !== undefined ? -spread : undefined,
+    spread:
+      context === "next"
+        ? isHome
+          ? spread
+          : spread !== undefined
+            ? -spread
+            : undefined
+        : undefined,
     weather: game.weather,
-    sampleNote: `Defense rank among ${defensePool} · min 4 games`,
+    sampleNote:
+      context === "next"
+        ? `Defense rank among ${defensePool} · min 4 games`
+        : `Last game context · defense ranks among ${defensePool}`,
   };
 }
 
@@ -267,20 +282,30 @@ export function getPlayerTrends(playerId: string): PlayerTrends {
   const fantasy = getPlayerFantasy(playerId);
   const seed = hash(`tr-${playerId}`);
   const primary = player?.seasonStats.metrics[0];
-  const seasonVal = primary
+  const gp = Math.max(1, player?.seasonStats.gamesPlayed ?? 12);
+  const seasonRaw = primary
     ? parseFloat(primary.value.replace(/,/g, "")) || 0
     : 20;
-  const l5 = seasonVal * (0.85 + (seed % 30) / 100);
-  const delta = l5 - seasonVal;
+
+  // Volume counting stats (yards, receptions totals) → per-game for L5 compare.
+  const isVolume =
+    !!primary &&
+    seasonRaw >= 40 &&
+    /yds|yards|rec|pass|rush/i.test(primary.label) &&
+    !/%|rating|ypc|y\/r|epa/i.test(primary.label);
+  const seasonRate = isVolume ? seasonRaw / gp : seasonRaw;
+  const factor = 0.88 + (seed % 24) / 100; // 0.88–1.11
+  const l5Rate = seasonRate * factor;
+  const delta = l5Rate - seasonRate;
   const flags: PlayerTrends["flags"] = [];
 
-  if (delta > seasonVal * 0.12) {
+  if (delta > seasonRate * 0.1) {
     flags.push({
       kind: "hot",
       label: "Running hot",
-      detail: `L5 ${primary?.label ?? "rate"} well above season mark`,
+      detail: `L5 ${primary?.label ?? "rate"} above season pace`,
     });
-  } else if (delta < -seasonVal * 0.1) {
+  } else if (delta < -seasonRate * 0.08) {
     flags.push({
       kind: "cold",
       label: "Cold stretch",
@@ -307,22 +332,33 @@ export function getPlayerTrends(playerId: string): PlayerTrends {
     });
   }
 
+  const fmt = (n: number) =>
+    Number.isFinite(n)
+      ? n >= 100
+        ? n.toFixed(0)
+        : n.toFixed(1)
+      : "—";
+
+  const rateLabel = primary
+    ? isVolume
+      ? `${primary.label}/G`
+      : primary.label
+    : "Rate";
+
   return {
     playerId,
     l5VsSeason: {
-      label: primary?.label ?? "Rate",
-      l5: Number.isFinite(l5) ? l5.toFixed(1) : "—",
-      season: primary?.value ?? "—",
-      delta:
-        (delta >= 0 ? "+" : "") +
-        (Number.isFinite(delta) ? delta.toFixed(1) : "0"),
+      label: rateLabel,
+      l5: fmt(l5Rate),
+      season: fmt(seasonRate),
+      delta: (delta >= 0 ? "+" : "") + fmt(delta),
     },
     expectedFpts: fantasy
       ? Number((fantasy.avgPoints * 0.95).toFixed(1))
       : undefined,
     actualFpts: fantasy?.avgPoints,
     flags,
-    sampleNote: "L5 vs season · descriptive, not a lock model",
+    sampleNote: "L5 vs season pace · descriptive, not a lock model",
   };
 }
 
