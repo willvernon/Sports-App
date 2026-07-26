@@ -12,6 +12,10 @@ interface SwipeOptions {
   preventDefaultTouchmoveEvent?: boolean;
 }
 
+/**
+ * Touch swipe helper. Handlers are stored in a ref so parent re-renders that
+ * pass inline lambdas do not re-bind listeners every frame.
+ */
 export function useSwipe<T extends HTMLElement>(
   handlers: SwipeHandlers,
   options: SwipeOptions = {}
@@ -19,6 +23,8 @@ export function useSwipe<T extends HTMLElement>(
   const { threshold = 50, preventDefaultTouchmoveEvent = false } = options;
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const elementRef = useRef<T>(null);
+  const handlersRef = useRef(handlers);
+  handlersRef.current = handlers;
 
   useEffect(() => {
     const element = elementRef.current;
@@ -44,25 +50,16 @@ export function useSwipe<T extends HTMLElement>(
       const touch = e.changedTouches[0];
       const deltaX = touch.clientX - touchStartRef.current.x;
       const deltaY = touch.clientY - touchStartRef.current.y;
-
       const absDeltaX = Math.abs(deltaX);
       const absDeltaY = Math.abs(deltaY);
+      const h = handlersRef.current;
 
-      // Determine if swipe is primarily horizontal or vertical
       if (absDeltaX > absDeltaY && absDeltaX > threshold) {
-        // Horizontal swipe
-        if (deltaX > 0) {
-          handlers.onSwipeRight?.();
-        } else {
-          handlers.onSwipeLeft?.();
-        }
+        if (deltaX > 0) h.onSwipeRight?.();
+        else h.onSwipeLeft?.();
       } else if (absDeltaY > absDeltaX && absDeltaY > threshold) {
-        // Vertical swipe
-        if (deltaY > 0) {
-          handlers.onSwipeDown?.();
-        } else {
-          handlers.onSwipeUp?.();
-        }
+        if (deltaY > 0) h.onSwipeDown?.();
+        else h.onSwipeUp?.();
       }
 
       touchStartRef.current = null;
@@ -79,7 +76,7 @@ export function useSwipe<T extends HTMLElement>(
       element.removeEventListener("touchmove", handleTouchMove);
       element.removeEventListener("touchend", handleTouchEnd);
     };
-  }, [handlers, threshold, preventDefaultTouchmoveEvent]);
+  }, [threshold, preventDefaultTouchmoveEvent]);
 
   return elementRef;
 }

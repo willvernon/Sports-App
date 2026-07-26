@@ -4,11 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import { getProvider } from "@/lib/data";
 import type { SearchType } from "@/lib/types";
 
+const PLAYER_STALE = 2 * 60_000;
+
 export function usePlayerSearch(q: string, type: SearchType = "all") {
   return useQuery({
     queryKey: ["search", q, type],
     queryFn: () => getProvider().search({ q, type }),
     placeholderData: (prev) => prev,
+    staleTime: 30_000,
   });
 }
 
@@ -22,6 +25,7 @@ export function usePlayer(id: string | null) {
       if (!player) throw new Error("Player not found");
       return player;
     },
+    staleTime: PLAYER_STALE,
   });
 }
 
@@ -33,6 +37,7 @@ export function usePlayerPerformances(id: string | null) {
       if (!id) throw new Error("player id required");
       return getProvider().getPlayerPerformances(id);
     },
+    staleTime: PLAYER_STALE,
   });
 }
 
@@ -44,6 +49,7 @@ export function usePlayerSplits(id: string | null) {
       if (!id) throw new Error("player id required");
       return getProvider().getPlayerSplits(id);
     },
+    staleTime: PLAYER_STALE,
   });
 }
 
@@ -55,6 +61,7 @@ export function usePlayerFantasy(id: string | null) {
       if (!id) throw new Error("player id required");
       return getProvider().getPlayerFantasy(id);
     },
+    staleTime: PLAYER_STALE,
   });
 }
 
@@ -66,5 +73,6 @@ export function usePlayerCareer(id: string | null) {
       if (!id) throw new Error("player id required");
       return getProvider().getPlayerCareer(id);
     },
+    staleTime: 5 * 60_000,
   });
 }

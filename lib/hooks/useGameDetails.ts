@@ -13,12 +13,13 @@ export function useGameDetails(gameId: string | null) {
       if (!detail) throw new Error("Game not found");
       return detail;
     },
+    staleTime: 15_000,
     refetchInterval: (query) => {
-      const data = query.state.data;
-      if (!data) return 30000;
-      if (data.header.status === "live") return 30000;
-      if (data.header.status === "scheduled") return 60000;
-      return 300000;
+      const status = query.state.data?.header.status;
+      if (status === "live") return 30_000;
+      if (status === "scheduled") return 60_000;
+      // Final / closed — almost never changes in mock; long poll only as safety.
+      return false;
     },
   });
 }

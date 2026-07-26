@@ -3,6 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { getProvider } from "@/lib/data";
 
+const TEAM_STALE = 2 * 60_000;
+
 export function useTeam(id: string | null) {
   return useQuery({
     queryKey: ["team", id],
@@ -13,6 +15,7 @@ export function useTeam(id: string | null) {
       if (!team) throw new Error("Team not found");
       return team;
     },
+    staleTime: TEAM_STALE,
   });
 }
 
@@ -24,6 +27,7 @@ export function useTeamRoster(id: string | null) {
       if (!id) throw new Error("team id required");
       return getProvider().getTeamRoster(id);
     },
+    staleTime: 5 * 60_000,
   });
 }
 
@@ -35,6 +39,7 @@ export function useTeamPerformances(id: string | null) {
       if (!id) throw new Error("team id required");
       return getProvider().getTeamPerformances(id);
     },
+    staleTime: TEAM_STALE,
   });
 }
 
@@ -46,6 +51,7 @@ export function useTeamSplits(id: string | null) {
       if (!id) throw new Error("team id required");
       return getProvider().getTeamSplits(id);
     },
+    staleTime: TEAM_STALE,
   });
 }
 
@@ -60,6 +66,7 @@ export function useCompareMetrics(
       if (!kind || !id) throw new Error("compare args required");
       return getProvider().getCompareMetrics(kind, id);
     },
+    staleTime: TEAM_STALE,
   });
 }
 
@@ -68,7 +75,7 @@ export function useTeamBenchmarks(id: string | null) {
     queryKey: ["team-benchmarks", id],
     queryFn: () => getProvider().getTeamBenchmarks(id as string),
     enabled: Boolean(id),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 5 * 60_000,
   });
 }
 
@@ -77,6 +84,6 @@ export function useTeamPlayerAverages(id: string | null) {
     queryKey: ["team-player-averages", id],
     queryFn: () => getProvider().getTeamPlayerAverages(id as string),
     enabled: Boolean(id),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 5 * 60_000,
   });
 }

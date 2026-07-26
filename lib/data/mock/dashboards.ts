@@ -716,8 +716,14 @@ export function rankMetricsAmongPosition(
   });
 }
 
+/** Ranking is pure given mock roster — cache so list → detail doesn't recompute. */
+const enrichedPlayerCache = new Map<string, PlayerProfile>();
+
 /** Profile with current-season metrics ranked among position peers. */
 export function getEnrichedPlayer(id: string): PlayerProfile | null {
+  const hit = enrichedPlayerCache.get(id);
+  if (hit) return hit;
+
   const player = resolvePlayer(id);
   if (!player) return null;
 
@@ -731,7 +737,7 @@ export function getEnrichedPlayer(id: string): PlayerProfile | null {
           hash(player.id)
         );
 
-  return {
+  const enriched: PlayerProfile = {
     ...player,
     teamColor: team?.color ?? player.teamColor,
     teamAlternateColor: team?.alternate_color ?? player.teamAlternateColor,
@@ -741,14 +747,23 @@ export function getEnrichedPlayer(id: string): PlayerProfile | null {
       metrics: rankMetricsAmongPosition(player, baseMetrics, CURRENT_SEASON.id),
     },
   };
+  enrichedPlayerCache.set(id, enriched);
+  return enriched;
 }
 
+const rosterCache = new Map<string, PlayerProfile[]>();
+
 export function getTeamRoster(teamId: string): PlayerProfile[] {
+  const hit = rosterCache.get(teamId);
+  if (hit) return hit;
+
   const curated = MOCK_PLAYERS.filter((p) => p.teamId === teamId);
   const generated = SYNTHETIC_PLAYERS.filter((p) => p.teamId === teamId);
-  return [...curated, ...generated].sort((a, b) =>
+  const roster = [...curated, ...generated].sort((a, b) =>
     a.position.localeCompare(b.position)
   );
+  rosterCache.set(teamId, roster);
+  return roster;
 }
 
 export function getTeamPerformances(teamId: string): TeamPerformance[] {
@@ -974,8 +989,16 @@ function sliceForWindow(
  * Percentile — not raw deviation — drives bar length. "+3 yards" and "+1 point"
  * are not visually comparable quantities, so a deviation-scaled bar would make
  * unlike metrics look alike. Percentile puts every row on one scale.
+ *
+ * League-wide perf matrix is the expensive part — cache per team id (mock is
+ * immutable for the process lifetime).
  */
+const teamBenchmarksCache = new Map<string, TeamBenchmarkSplit[]>();
+
 export function getTeamBenchmarks(teamId: string): TeamBenchmarkSplit[] {
+  const cached = teamBenchmarksCache.get(teamId);
+  if (cached) return cached;
+
   const profile = getTeamProfile(teamId);
   if (!profile) return [];
 
@@ -987,7 +1010,7 @@ export function getTeamBenchmarks(teamId: string): TeamBenchmarkSplit[] {
 
   const windows: SplitWindow[] = ["L3", "L5", "L10", "season"];
 
-  return windows.map((window) => {
+  const result = windows.map((window) => {
     const own = sliceForWindow(perfsByTeam.get(teamId) ?? [], window);
 
     const metrics = metricSpecsFor(league).map((spec) => {
@@ -1040,6 +1063,9 @@ export function getTeamBenchmarks(teamId: string): TeamBenchmarkSplit[] {
 
     return { window, games: own.length, metrics };
   });
+
+  teamBenchmarksCache.set(teamId, result);
+  return result;
 }
 
 /* -------------------------------------------------------------------------- */

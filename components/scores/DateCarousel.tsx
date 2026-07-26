@@ -63,9 +63,15 @@ export function DateCarousel({
     staleTime: 3600000, // 1 hour
   });
 
-  const dates = datesData?.dates || [];
-  const nflMetadata = datesData?.nflMetadata || [];
-  const teamsByDate = datesData?.teamsByDate || {};
+  const dates = useMemo(() => datesData?.dates ?? [], [datesData?.dates]);
+  const nflMetadata = useMemo(
+    () => datesData?.nflMetadata ?? [],
+    [datesData?.nflMetadata]
+  );
+  const teamsByDate = useMemo(
+    () => datesData?.teamsByDate ?? {},
+    [datesData?.teamsByDate]
+  );
   const currentIndex = dates.findIndex((d) => d === selectedDate);
 
   // Memoized Map for O(1) NFL metadata lookups instead of O(n) find() calls
@@ -143,23 +149,23 @@ export function DateCarousel({
     { threshold: 50 }
   );
 
-  const checkScroll = () => {
-    const container = swipeRef.current;
-    if (!container) return;
-
-    setShowLeftArrow(container.scrollLeft > 10);
-    setShowRightArrow(
-      container.scrollLeft < container.scrollWidth - container.clientWidth - 10
-    );
-  };
-
   useEffect(() => {
     const container = swipeRef.current;
     if (!container) return;
 
+    const checkScroll = () => {
+      setShowLeftArrow(container.scrollLeft > 10);
+      setShowRightArrow(
+        container.scrollLeft <
+          container.scrollWidth - container.clientWidth - 10
+      );
+    };
+
     checkScroll();
-    container.addEventListener("scroll", checkScroll);
+    container.addEventListener("scroll", checkScroll, { passive: true });
     return () => container.removeEventListener("scroll", checkScroll);
+    // swipeRef is a stable ref object from useSwipe — identity never changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ref container
   }, [dates, currentIndex]);
 
   // Auto-scroll selected date to center of viewport
@@ -168,30 +174,24 @@ export function DateCarousel({
     if (!container || currentIndex === -1) return;
 
     // Account for the spacer element at the beginning (index 0)
-    // Add bounds check to prevent array access errors
     const childIndex = currentIndex + 1;
     if (childIndex >= container.children.length) return;
 
     const selectedButton = container.children[childIndex] as HTMLElement;
-    if (selectedButton) {
-      const containerRect = container.getBoundingClientRect();
-      const buttonRect = selectedButton.getBoundingClientRect();
-      const scrollLeft = container.scrollLeft;
+    if (!selectedButton) return;
 
-      // Calculate the position to center the button in the viewport
-      const buttonCenter =
-        buttonRect.left -
-        containerRect.left +
-        scrollLeft +
-        buttonRect.width / 2;
-      const containerCenter = containerRect.width / 2;
-      const targetScroll = buttonCenter - containerCenter;
+    const containerRect = container.getBoundingClientRect();
+    const buttonRect = selectedButton.getBoundingClientRect();
+    const scrollLeft = container.scrollLeft;
+    const buttonCenter =
+      buttonRect.left - containerRect.left + scrollLeft + buttonRect.width / 2;
+    const containerCenter = containerRect.width / 2;
 
-      container.scrollTo({
-        left: targetScroll,
-        behavior: "smooth",
-      });
-    }
+    container.scrollTo({
+      left: buttonCenter - containerCenter,
+      behavior: "smooth",
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ref container
   }, [currentIndex, dates]);
 
   const scroll = (direction: "left" | "right") => {

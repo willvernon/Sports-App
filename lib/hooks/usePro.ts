@@ -13,7 +13,7 @@ export function usePlayerPro(id: string | null) {
     queryKey: ["playerPro", id],
     enabled: Boolean(id),
     queryFn: () => getProvider().getPlayerPro(id as string),
-    staleTime: 60_000,
+    staleTime: 2 * 60_000,
   });
 }
 
@@ -22,7 +22,7 @@ export function useTeamPro(id: string | null) {
     queryKey: ["teamPro", id],
     enabled: Boolean(id),
     queryFn: () => getProvider().getTeamPro(id as string),
-    staleTime: 60_000,
+    staleTime: 2 * 60_000,
   });
 }
 
@@ -32,7 +32,16 @@ export function useGamePro(id: string | null) {
     enabled: Boolean(id),
     queryFn: () => getProvider().getGamePro(id as string),
     staleTime: 30_000,
-    refetchInterval: 60_000,
+    // Markets / PBP only need frequent refresh while a game is live.
+    // Mock context has no status field on the bundle — peek play-by-play:
+    // empty PBP + no live signal → don't poll.
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (!data) return false;
+      // Live games produce play-by-play; scheduled finals don't need 60s churn.
+      if (data.playByPlay.length > 0) return 45_000;
+      return false;
+    },
   });
 }
 

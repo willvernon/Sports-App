@@ -26,13 +26,21 @@ export function useGames(
         filter: resolvedTeamId ? "all" : filter,
         teamId: resolvedTeamId || undefined,
       }),
+    // Mock is stable; once real, live still overrides via refetchInterval.
+    staleTime: dateScope === "yesterday" ? 5 * 60_000 : 15_000,
+    placeholderData: (prev) => prev,
     refetchInterval: (query) => {
       const data = query.state.data;
-      if (!data?.games) return 30000;
+      if (!data?.games?.length) {
+        // Empty slate — don't hammer; recheck occasionally in case of mock/live flip.
+        return dateScope === "today" ? 60_000 : 5 * 60_000;
+      }
       const hasLive = data.games.some((g) => g.status === "live");
-      if (hasLive) return 30000;
-      if (dateScope === "today") return 60000;
-      return 300000;
+      if (hasLive) return 30_000;
+      if (dateScope === "today") return 60_000;
+      if (dateScope === "upcoming") return 5 * 60_000;
+      // Yesterday / finals — almost static.
+      return 10 * 60_000;
     },
   });
 }

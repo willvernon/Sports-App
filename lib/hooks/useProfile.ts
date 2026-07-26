@@ -10,6 +10,7 @@ export function useProfile() {
   const query = useQuery({
     queryKey: ["profile"],
     queryFn: () => getProvider().getProfile(),
+    staleTime: 60_000,
   });
 
   const updateMutation = useMutation({

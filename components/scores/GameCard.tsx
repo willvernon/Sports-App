@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { MapPin, Star, Tv } from "lucide-react";
 import type { Game, League, Team } from "@/lib/types";
 import { formatTime } from "@/lib/utils";
@@ -46,7 +47,7 @@ function statusRight(game: Game): { text: string; live?: boolean } {
  * green/red, no calls to action. This is a scoreboard that happens to know the
  * betting market, not a sportsbook.
  */
-export function GameCard({
+export const GameCard = memo(function GameCard({
   game,
   isWatching = false,
   onToggleWatch,
@@ -197,7 +198,7 @@ export function GameCard({
       )}
     </article>
   );
-}
+});
 
 /** The bottom metadata row: total, channel, venue, weather. */
 function buildFacts(game: Game) {
