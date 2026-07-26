@@ -255,8 +255,11 @@ export interface FantasyPlayer {
 
 export interface PlayerSeasonStats {
   gamesPlayed: number;
-  /** Display-ready key metrics, e.g. { label: "PPG", value: "27.4" } */
-  metrics: { label: string; value: string }[];
+  /**
+   * Display-ready key metrics, e.g. { label: "PPG", value: "27.4" }.
+   * Prefer RankedMetric so season averages can show positional rank / tone.
+   */
+  metrics: RankedMetric[];
 }
 
 export interface PlayerProfile {
@@ -306,8 +309,20 @@ export interface SeasonRef {
 export interface RankedMetric {
   label: string;
   value: string;
-  /** League rank when known (1 = best) */
+  /** Positional / league rank when known (1 = best) */
   rank?: number;
+  /**
+   * 0–100 against the ranking pool, where 100 is best.
+   * Already accounts for `higherIsBetter`.
+   */
+  percentile?: number;
+  /** Size of the ranking pool (e.g. QBs in the league that season). */
+  poolSize?: number;
+  /**
+   * False when lower is better (INT, turnovers).
+   * Defaults to true when omitted.
+   */
+  higherIsBetter?: boolean;
 }
 
 export interface TeamSeasonStats {
@@ -460,7 +475,7 @@ export interface PlayerCareerSeason {
   season: SeasonRef;
   teamAbbr: string;
   gamesPlayed: number;
-  metrics: { label: string; value: string }[];
+  metrics: RankedMetric[];
 }
 
 export interface CompareSide {

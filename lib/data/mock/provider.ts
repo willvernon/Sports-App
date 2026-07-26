@@ -25,6 +25,7 @@ import {
   getTeamProfile,
   getTeamRoster,
   getTeamBenchmarks,
+  getEnrichedPlayer,
   resolvePlayer,
   getTeamPlayerAverages,
   getTeamSplits,
@@ -236,7 +237,7 @@ export const mockProvider: SportsDataProvider = {
   },
 
   async getPlayer(id) {
-    return resolvePlayer(id);
+    return getEnrichedPlayer(id);
   },
 
   async getPlayerPerformances(id) {

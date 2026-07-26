@@ -7,6 +7,11 @@ interface FantasySeriesProps {
   summary: FantasySeasonSummary;
 }
 
+function formatPts(n: number): string {
+  // Whole numbers stay short; half-points keep one decimal.
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
 export function FantasySeries({ summary }: FantasySeriesProps) {
   const max = Math.max(
     ...summary.weekly.map((w) => Math.max(w.points, w.projected ?? 0)),
@@ -60,32 +65,51 @@ export function FantasySeries({ summary }: FantasySeriesProps) {
             </span>
           </span>
         </div>
-        <div className="flex h-28 items-end gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {summary.weekly.map((w) => (
-            <div
-              key={w.week}
-              className="flex min-w-[28px] flex-1 flex-col items-center gap-1"
-            >
-              <div className="relative flex h-24 w-full items-end justify-center gap-0.5">
-                {typeof w.projected === "number" && (
-                  <div
-                    className="w-1.5 rounded-t bg-white/25"
-                    style={{ height: `${(w.projected / max) * 100}%` }}
-                    title={`Proj ${w.projected}`}
-                  />
-                )}
-                <div
-                  className={cn(
-                    "w-2 rounded-t bg-primary",
-                    w.points >= (w.projected ?? 0) && "bg-green-400"
+        <div className="flex items-end gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {summary.weekly.map((w) => {
+            const actualPct = Math.max((w.points / max) * 100, w.points > 0 ? 4 : 0);
+            const projPct =
+              typeof w.projected === "number"
+                ? Math.max((w.projected / max) * 100, w.projected > 0 ? 4 : 0)
+                : 0;
+
+            return (
+              <div
+                key={w.week}
+                className="flex min-w-[32px] flex-1 flex-col items-center gap-1"
+              >
+                {/* Label sits above the bar track so values stay readable. */}
+                <span
+                  className="text-[9px] font-semibold tabular-nums leading-none text-foreground"
+                  title={
+                    typeof w.projected === "number"
+                      ? `Actual ${formatPts(w.points)} · Proj ${formatPts(w.projected)}`
+                      : `Actual ${formatPts(w.points)}`
+                  }
+                >
+                  {formatPts(w.points)}
+                </span>
+                <div className="flex h-24 w-full items-end justify-center gap-0.5">
+                  {typeof w.projected === "number" && (
+                    <div
+                      className="w-1.5 rounded-t bg-white/25"
+                      style={{ height: `${projPct}%` }}
+                      title={`Proj ${formatPts(w.projected)}`}
+                    />
                   )}
-                  style={{ height: `${(w.points / max) * 100}%` }}
-                  title={`${w.points}`}
-                />
+                  <div
+                    className={cn(
+                      "w-2.5 rounded-t bg-primary",
+                      w.points >= (w.projected ?? 0) && "bg-green-400"
+                    )}
+                    style={{ height: `${actualPct}%` }}
+                    title={`${formatPts(w.points)} FPTS`}
+                  />
+                </div>
+                <span className="text-[9px] text-muted-foreground">{w.label}</span>
               </div>
-              <span className="text-[9px] text-muted-foreground">{w.label}</span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

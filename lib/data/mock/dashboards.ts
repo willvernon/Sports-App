@@ -348,19 +348,36 @@ export function getPlayerCareer(playerId: string): PlayerCareerSeason[] {
   const player = resolvePlayer(playerId);
   if (!player) return [];
 
+  const baseMetrics =
+    player.seasonStats.metrics.length > 0
+      ? player.seasonStats.metrics
+      : syntheticPositionMetrics(
+          player.position,
+          player.league,
+          hash(player.id)
+        );
+
   return PRIOR_SEASONS.map((season, idx) => {
     const factor = 1 - idx * 0.06;
-    const metrics = player.seasonStats.metrics.map((m) => {
-      const num = parseFloat(m.value.replace(/,/g, ""));
-      if (Number.isNaN(num)) return m;
-      const scaled =
+    const scaled = baseMetrics.map((m) => {
+      const num = parseMetricValue(m.value);
+      if (num === null) return { label: m.label, value: m.value };
+      const next =
         m.value.includes("%") || m.label.includes("%")
           ? (num * factor).toFixed(1)
-          : Number.isInteger(num)
+          : Number.isInteger(num) && !m.value.includes(".")
             ? String(Math.round(num * factor))
             : (num * factor).toFixed(1);
-      return { label: m.label, value: scaled };
+      // Preserve thousands separators on yardage-style totals.
+      if (m.value.includes(",") && !next.includes(".")) {
+        return {
+          label: m.label,
+          value: Number(next).toLocaleString("en-US"),
+        };
+      }
+      return { label: m.label, value: next };
     });
+
     return {
       season,
       teamAbbr: player.teamAbbr,
@@ -368,7 +385,7 @@ export function getPlayerCareer(playerId: string): PlayerCareerSeason[] {
         8,
         Math.round(player.seasonStats.gamesPlayed * (1 - idx * 0.05))
       ),
-      metrics,
+      metrics: rankMetricsAmongPosition(player, scaled, season.id),
     };
   });
 }
@@ -436,6 +453,66 @@ const LAST_NAMES = ["Reed", "Barnes", "Ellis", "Nolan", "Vance", "Pierce", "Haye
 const FOOTBALL_SLOTS = ["QB", "RB", "RB", "WR", "WR", "WR", "TE"];
 const HOOPS_SLOTS = ["PG", "SG", "SF", "PF", "C", "G", "F"];
 
+/** Position-typical season lines so synthetic depth charts can be ranked. */
+function syntheticPositionMetrics(
+  position: string,
+  league: League,
+  seed: number
+): RankedMetric[] {
+  if (isHoops(league)) {
+    return [
+      { label: "PPG", value: (12 + (seed % 16) + (seed % 10) / 10).toFixed(1) },
+      { label: "RPG", value: (3 + (seed % 9) + (seed % 10) / 10).toFixed(1) },
+      { label: "APG", value: (2 + (seed % 7) + (seed % 10) / 10).toFixed(1) },
+      { label: "FG%", value: (42 + (seed % 12) + (seed % 10) / 10).toFixed(1) },
+    ];
+  }
+
+  switch (position) {
+    case "QB":
+      return [
+        {
+          label: "Pass Yds",
+          value: (2400 + (seed % 1600)).toLocaleString("en-US"),
+        },
+        { label: "TD", value: String(12 + (seed % 24)) },
+        { label: "INT", value: String(4 + (seed % 12)) },
+        { label: "Rating", value: (78 + (seed % 40) + (seed % 10) / 10).toFixed(1) },
+      ];
+    case "RB":
+      return [
+        {
+          label: "Rush Yds",
+          value: (400 + (seed % 1100)).toLocaleString("en-US"),
+        },
+        { label: "Rush TD", value: String(2 + (seed % 12)) },
+        { label: "Rec", value: String(10 + (seed % 50)) },
+        { label: "YPC", value: (3.4 + (seed % 30) / 10).toFixed(1) },
+      ];
+    case "TE":
+      return [
+        { label: "Rec", value: String(20 + (seed % 55)) },
+        {
+          label: "Rec Yds",
+          value: (250 + (seed % 700)).toLocaleString("en-US"),
+        },
+        { label: "TD", value: String(1 + (seed % 9)) },
+        { label: "Y/R", value: (8 + (seed % 50) / 10).toFixed(1) },
+      ];
+    default:
+      // WR and anything else skill
+      return [
+        { label: "Rec", value: String(25 + (seed % 70)) },
+        {
+          label: "Rec Yds",
+          value: (300 + (seed % 900)).toLocaleString("en-US"),
+        },
+        { label: "TD", value: String(1 + (seed % 12)) },
+        { label: "Y/R", value: (9 + (seed % 60) / 10).toFixed(1) },
+      ];
+  }
+}
+
 function syntheticPlayer(team: Team, position: string, slot: number): PlayerProfile {
   const seed = hash(`${team.id}-${position}-${slot}`);
   // Hash the surname off a different string rather than shifting the same
@@ -456,7 +533,10 @@ function syntheticPlayer(team: Team, position: string, slot: number): PlayerProf
     teamAbbr: team.abbreviation,
     teamLogo: team.logo_url,
     jersey: String(seeded(seed, 1, 89)),
-    seasonStats: { gamesPlayed: 12, metrics: [] },
+    seasonStats: {
+      gamesPlayed: 12,
+      metrics: syntheticPositionMetrics(position, team.league, seed),
+    },
   };
 }
 
@@ -487,6 +567,176 @@ const SYNTHETIC_BY_ID = new Map(SYNTHETIC_PLAYERS.map((p) => [p.id, p]));
 /** Curated players first, then generated depth. */
 export function resolvePlayer(id: string): PlayerProfile | null {
   return getPlayerById(id) ?? SYNTHETIC_BY_ID.get(id) ?? null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Positional ranking                                                         */
+/* -------------------------------------------------------------------------- */
+
+function parseMetricValue(value: string): number | null {
+  const cleaned = value.replace(/,/g, "").replace(/%/g, "").trim();
+  const n = parseFloat(cleaned);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** INT / turnovers: lower is better. Everything else: higher is better. */
+function metricHigherIsBetter(label: string): boolean {
+  const l = label.toUpperCase().trim();
+  if (l === "INT" || l.endsWith(" INT") || l.includes("INT/")) return false;
+  if (l === "TO" || l === "TOV" || l.includes("TURNOVER")) return false;
+  return true;
+}
+
+function targetPositionPoolSize(league: League, position: string): number {
+  if (isHoops(league)) return 30;
+  switch (position) {
+    case "QB":
+      return 32;
+    case "RB":
+      return 48;
+    case "WR":
+      return 64;
+    case "TE":
+      return 32;
+    default:
+      return 32;
+  }
+}
+
+function allPlayersInCatalog(): PlayerProfile[] {
+  return [...MOCK_PLAYERS, ...SYNTHETIC_PLAYERS];
+}
+
+/**
+ * Mid-rank percentile among a peer pool (ties count as half).
+ * Same formula as team league benchmarks so average lands near 50.
+ */
+function rankAmongValues(
+  value: number,
+  pool: number[],
+  higherIsBetter: boolean
+): { rank: number; percentile: number } {
+  const sorted = [...pool].sort((a, b) =>
+    higherIsBetter ? b - a : a - b
+  );
+  const rank = sorted.findIndex((v) => v === value) + 1;
+  const beaten = pool.filter((v) =>
+    higherIsBetter ? value > v : value < v
+  ).length;
+  const tied = pool.filter((v) => v === value).length - 1;
+  const percentile =
+    pool.length > 1
+      ? ((beaten + Math.max(0, tied) / 2) / (pool.length - 1)) * 100
+      : 50;
+
+  return {
+    rank: rank > 0 ? rank : pool.length,
+    percentile: Math.max(0, Math.min(100, percentile)),
+  };
+}
+
+/**
+ * Build a peer value pool for one metric among same-league, same-position
+ * players. Pads to a realistic league-sized pool so ranks read as "among QBs"
+ * rather than "among the 3 curated QBs we happen to have".
+ */
+function peerValuesForMetric(
+  player: PlayerProfile,
+  label: string,
+  ownValue: number,
+  seasonId: string
+): number[] {
+  const peers = allPlayersInCatalog().filter(
+    (p) => p.league === player.league && p.position === player.position
+  );
+
+  const values: number[] = [];
+  for (const peer of peers) {
+    const metric = peer.seasonStats.metrics.find((m) => m.label === label);
+    if (!metric) continue;
+    const n = parseMetricValue(metric.value);
+    if (n === null) continue;
+    // Season salt: prior seasons drift peer lines slightly so career ranks move.
+    const seasonShift =
+      seasonId === CURRENT_SEASON.id
+        ? 1
+        : 1 - (hash(`${peer.id}-${seasonId}-${label}`) % 12) / 100;
+    values.push(n * seasonShift);
+  }
+
+  // Always include this player's own (already season-scaled) value.
+  if (!values.includes(ownValue)) {
+    values.push(ownValue);
+  }
+
+  const target = targetPositionPoolSize(player.league, player.position);
+  if (values.length >= target) return values;
+
+  const base = avg(values.length ? values : [ownValue]);
+  let i = 0;
+  while (values.length < target) {
+    const noise =
+      (seeded(hash(`${player.position}-${label}-${seasonId}-pad-${i}`), -25, 25) /
+        100) *
+      base;
+    values.push(Math.max(0, base + noise));
+    i += 1;
+  }
+  return values;
+}
+
+/** Attach positional rank + percentile to a metric list for one season. */
+export function rankMetricsAmongPosition(
+  player: PlayerProfile,
+  metrics: { label: string; value: string }[],
+  seasonId: string = CURRENT_SEASON.id
+): RankedMetric[] {
+  return metrics.map((m) => {
+    const numeric = parseMetricValue(m.value);
+    if (numeric === null) {
+      return { label: m.label, value: m.value };
+    }
+
+    const higherIsBetter = metricHigherIsBetter(m.label);
+    const pool = peerValuesForMetric(player, m.label, numeric, seasonId);
+    const { rank, percentile } = rankAmongValues(
+      numeric,
+      pool,
+      higherIsBetter
+    );
+
+    return {
+      label: m.label,
+      value: m.value,
+      rank,
+      percentile,
+      poolSize: pool.length,
+      higherIsBetter,
+    };
+  });
+}
+
+/** Profile with current-season metrics ranked among position peers. */
+export function getEnrichedPlayer(id: string): PlayerProfile | null {
+  const player = resolvePlayer(id);
+  if (!player) return null;
+
+  const baseMetrics =
+    player.seasonStats.metrics.length > 0
+      ? player.seasonStats.metrics
+      : syntheticPositionMetrics(
+          player.position,
+          player.league,
+          hash(player.id)
+        );
+
+  return {
+    ...player,
+    seasonStats: {
+      ...player.seasonStats,
+      metrics: rankMetricsAmongPosition(player, baseMetrics, CURRENT_SEASON.id),
+    },
+  };
 }
 
 export function getTeamRoster(teamId: string): PlayerProfile[] {
@@ -1009,18 +1259,21 @@ export function getTeamSplits(teamId: string): StatSplit[] {
 }
 
 export function getComparePlayerMetrics(playerId: string): RankedMetric[] {
-  const player = resolvePlayer(playerId);
+  const player = getEnrichedPlayer(playerId);
   if (!player) return [];
   const fantasy = getPlayerFantasy(playerId);
-  const base: RankedMetric[] = player.seasonStats.metrics.map((m, i) => ({
-    ...m,
-    rank: 1 + ((hash(playerId + m.label) + i) % 20),
-  }));
+  const base: RankedMetric[] = [...player.seasonStats.metrics];
   if (fantasy) {
-    base.push(
-      { label: "FPTS/G", value: String(fantasy.avgPoints), rank: 1 + (hash(playerId) % 15) },
-      { label: "FPTS", value: String(fantasy.totalPoints) }
+    // Fantasy points ranked among the same position pool as counting stats.
+    const fptsMetrics = rankMetricsAmongPosition(
+      player,
+      [
+        { label: "FPTS/G", value: String(fantasy.avgPoints) },
+        { label: "FPTS", value: String(fantasy.totalPoints) },
+      ],
+      CURRENT_SEASON.id
     );
+    base.push(...fptsMetrics);
   }
   return base;
 }
