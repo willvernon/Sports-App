@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EditBetSheet } from "@/components/bets/EditBetSheet";
 import { SwipeableBetCard } from "@/components/bets/SwipeableBetCard";
 import { useBets, useDeleteBet } from "@/lib/hooks/useBets";
-import { useBetJournal, liveTicketFor } from "@/lib/hooks/usePro";
+import { getBetJournalStats, liveTicketFor } from "@/lib/hooks/usePro";
 import { EdgeJournal } from "@/components/pro/EdgeJournal";
 import { LiveCoverBar } from "@/components/pro/LiveCoverBar";
 import { formatCurrency, formatOdds, formatDate } from "@/lib/utils";
@@ -41,19 +41,27 @@ export default function BetsPage() {
   }, []);
 
   const allBets = betsData?.bets || [];
-  const journal = useBetJournal(allBets);
 
-  // Filter out cancelled bets and apply status filter
-  const bets = allBets
-    .filter((bet) => bet.status !== "cancelled")
-    .filter((bet) => {
-      if (filter === "all") return true;
-      return bet.status === filter;
-    });
-
-  const totals = calculateTotalPL(
-    allBets.filter((bet) => bet.status !== "cancelled")
+  const activeBets = useMemo(
+    () => allBets.filter((bet) => bet.status !== "cancelled"),
+    [allBets]
   );
+
+  const journal = useMemo(
+    () => (activeBets.length ? getBetJournalStats(activeBets) : null),
+    [activeBets]
+  );
+
+  const bets = useMemo(
+    () =>
+      activeBets.filter((bet) => {
+        if (filter === "all") return true;
+        return bet.status === filter;
+      }),
+    [activeBets, filter]
+  );
+
+  const totals = useMemo(() => calculateTotalPL(activeBets), [activeBets]);
 
   const handleBetClick = (bet: UserBet) => {
     setSelectedBet(bet);
@@ -133,7 +141,7 @@ export default function BetsPage() {
           </div>
         </div>
 
-        {journal && journal.graded > 0 && (
+        {journal && activeBets.length > 0 && (
           <div className="mb-6">
             <h2 className="mb-3 text-sm font-semibold text-muted-foreground">
               Edge journal
@@ -143,7 +151,7 @@ export default function BetsPage() {
         )}
 
         {/* Filter Tabs */}
-        {allBets.filter((bet) => bet.status !== "cancelled").length > 0 && (
+        {activeBets.length > 0 && (
           <Tabs
             value={filter}
             onValueChange={(v) => setFilter(v as FilterType)}

@@ -120,6 +120,25 @@ function game(partial: Omit<Game, "created_at" | "updated_at" | "home_team" | "a
 
 /** Relative fixture schedule so Yesterday / Today / Upcoming always have games */
 export function buildMockGames(): Game[] {
+  return buildMockGamesList();
+}
+
+/**
+ * Single shared slate for the whole mock layer.
+ * Calling `buildMockGames()` thrice at module load used to allocate three
+ * identical arrays; matchup/pro/provider now share this snapshot so game ids
+ * and relative dates never diverge across modules.
+ */
+let _cachedMockGames: Game[] | null = null;
+
+export function getMockGames(): Game[] {
+  if (!_cachedMockGames) {
+    _cachedMockGames = buildMockGamesList();
+  }
+  return _cachedMockGames;
+}
+
+function buildMockGamesList(): Game[] {
   return [
     // Yesterday — finals
     game({

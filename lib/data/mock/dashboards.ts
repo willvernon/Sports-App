@@ -1,4 +1,4 @@
-import { MOCK_TEAMS, buildMockGames } from "@/lib/data/mock/fixtures";
+import { MOCK_TEAMS, getMockGames } from "@/lib/data/mock/fixtures";
 import {
   MOCK_PERFORMANCES,
   MOCK_PLAYERS,
@@ -38,7 +38,7 @@ const PRIOR_SEASONS: SeasonRef[] = [
 const NFL_OPPS = ["BUF", "DEN", "LV", "LAC", "CIN", "BAL", "MIA", "NYJ", "CHI", "GB"];
 const NBA_OPPS = ["BOS", "NYK", "MIA", "MIL", "DEN", "LAL", "GSW", "PHX", "DAL", "OKC"];
 
-const GAMES = buildMockGames();
+const GAMES = getMockGames();
 
 function hash(str: string): number {
   let h = 0;

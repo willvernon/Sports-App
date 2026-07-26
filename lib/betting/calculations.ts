@@ -80,24 +80,36 @@ export function calculateLiveResult(
   }
 }
 
+function isHomeSide(bet: UserBet): boolean {
+  if (bet.team_id && bet.game?.home_team_id) {
+    return bet.team_id === bet.game.home_team_id;
+  }
+  return bet.bet_side === "home";
+}
+
 function calculateMoneylineResult(
   bet: UserBet,
   homeScore: number,
   awayScore: number
 ): { status: BetStatus; resultAmount: number } {
-  const isHomeTeam = bet.team_id === bet.game?.home_team_id;
-  const didWin = isHomeTeam ? homeScore > awayScore : awayScore > homeScore;
-
   if (homeScore === awayScore) {
     return { status: "push", resultAmount: 0 };
   }
 
+  // Without a team or side we cannot grade — leave pending rather than
+  // treating every missing team_id as an away bet (previous bug).
+  if (!bet.team_id && bet.bet_side !== "home" && bet.bet_side !== "away") {
+    return { status: "pending", resultAmount: 0 };
+  }
+
+  const isHomeTeam = isHomeSide(bet);
+  const didWin = isHomeTeam ? homeScore > awayScore : awayScore > homeScore;
+
   if (didWin) {
     const profit = calculatePotentialWin(bet.amount, bet.odds);
     return { status: "won", resultAmount: profit };
-  } else {
-    return { status: "lost", resultAmount: -bet.amount };
   }
+  return { status: "lost", resultAmount: -bet.amount };
 }
 
 function calculateSpreadResult(
@@ -105,11 +117,16 @@ function calculateSpreadResult(
   homeScore: number,
   awayScore: number
 ): { status: BetStatus; resultAmount: number } {
-  if (!bet.line) {
+  if (bet.line === undefined || bet.line === null) {
     return { status: "pending", resultAmount: 0 };
   }
 
-  const isHomeTeam = bet.team_id === bet.game?.home_team_id;
+  if (!bet.team_id && bet.bet_side !== "home" && bet.bet_side !== "away") {
+    return { status: "pending", resultAmount: 0 };
+  }
+
+  const isHomeTeam = isHomeSide(bet);
+  // bet.line is the line for the side the user took (home -3 or away +3).
   const adjustedHomeScore = homeScore + (isHomeTeam ? bet.line : -bet.line);
 
   if (adjustedHomeScore === awayScore) {
@@ -123,9 +140,8 @@ function calculateSpreadResult(
   if (didWin) {
     const profit = calculatePotentialWin(bet.amount, bet.odds);
     return { status: "won", resultAmount: profit };
-  } else {
-    return { status: "lost", resultAmount: -bet.amount };
   }
+  return { status: "lost", resultAmount: -bet.amount };
 }
 
 function calculateTotalResult(
@@ -133,7 +149,11 @@ function calculateTotalResult(
   homeScore: number,
   awayScore: number
 ): { status: BetStatus; resultAmount: number } {
-  if (!bet.line) {
+  if (bet.line === undefined || bet.line === null) {
+    return { status: "pending", resultAmount: 0 };
+  }
+
+  if (bet.bet_side !== "over" && bet.bet_side !== "under") {
     return { status: "pending", resultAmount: 0 };
   }
 
@@ -149,9 +169,8 @@ function calculateTotalResult(
   if (didWin) {
     const profit = calculatePotentialWin(bet.amount, bet.odds);
     return { status: "won", resultAmount: profit };
-  } else {
-    return { status: "lost", resultAmount: -bet.amount };
   }
+  return { status: "lost", resultAmount: -bet.amount };
 }
 
 // Calculate prop bet result (manual result entry required)

@@ -11,7 +11,7 @@ import {
   MOCK_TEAMS,
   buildGameDetail,
   buildMockFantasyRoster,
-  buildMockGames,
+  getMockGames,
   buildSeedBets,
 } from "@/lib/data/mock/fixtures";
 import {
@@ -48,7 +48,7 @@ import type {
   UserBet,
 } from "@/lib/types";
 
-const GAMES = buildMockGames();
+const GAMES = getMockGames();
 const FANTASY = buildMockFantasyRoster();
 
 function startOfDay(d: Date): Date {

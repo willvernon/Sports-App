@@ -3,7 +3,7 @@
  * Deterministic (hash-seeded) so UI never reshuffles between renders.
  */
 
-import { MOCK_TEAMS, buildMockGames } from "@/lib/data/mock/fixtures";
+import { MOCK_TEAMS, getMockGames } from "@/lib/data/mock/fixtures";
 import {
   getEnrichedPlayer,
   getExpandedPerformances,
@@ -35,7 +35,8 @@ import type {
   UserBet,
 } from "@/lib/types";
 
-const GAMES = buildMockGames();
+// Shared slate — same instance as provider/dashboards via getMockGames().
+const GAMES = getMockGames();
 
 function hash(str: string): number {
   let h = 0;
@@ -966,27 +967,34 @@ export function getGameProContext(gameId: string): GameProContext | null {
 /* Bet journal + live cover                                                   */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * Close-line value in half-points (spread/total) or rough “cents/10” (ML).
+ * Positive = beat the close. Direction-aware for the side you bet.
+ */
 function clvForBet(bet: UserBet): number {
-  if (
-    bet.bet_type === "spread" ||
-    bet.bet_type === "total"
-  ) {
+  if (bet.bet_type === "spread") {
     const open = bet.open_line ?? bet.line;
     const close = bet.closing_line ?? bet.line;
     if (open === undefined || close === undefined) return 0;
-    // Positive CLV = got a better number
-    if (bet.bet_type === "spread") {
-      // home spread ticket: higher line is better for home bettor if negative
-      return close - open;
-    }
-    // totals: over wants higher, under wants lower — approximate with absolute
-    return Math.abs(open - close) * (seeded(hash(bet.id), 0, 1) > 0.5 ? 1 : -1);
+    // Line is for the side bet: moving from -3 to -2.5 is +0.5 CLV for that side.
+    return close - open;
   }
-  // ML: positive if closing juice is worse for the same side (you got better price)
+  if (bet.bet_type === "total") {
+    const open = bet.open_line ?? bet.line;
+    const close = bet.closing_line ?? bet.line;
+    if (open === undefined || close === undefined) return 0;
+    // Over wants a higher number; under wants lower.
+    if (bet.bet_side === "under") return open - close;
+    if (bet.bet_side === "over") return close - open;
+    return 0;
+  }
+  // ML: better price at open than close (e.g. -130 open, -145 close → +1.5).
   const open = bet.open_odds ?? bet.odds;
   const close = bet.closing_odds ?? bet.odds;
-  // Rough cents of value
-  return (close - open) / 10;
+  // American: for favorites, higher (less negative) is better; for dogs, higher positive is better.
+  // Difference open - close is positive when you got the better number at open for favorites
+  // going from -130 to -145: open - close = 15 → use /10 for display scale.
+  return (open - close) / 10;
 }
 
 export function getBetJournalStats(bets: UserBet[]): BetJournalStats {
@@ -1081,6 +1089,9 @@ export function getBetJournalStats(bets: UserBet[]): BetJournalStats {
 
 /**
  * Mid-game "would this cash if it ended now?" for ML/spread/total.
+ *
+ * Spread math matches `calculateSpreadResult`: `bet.line` is the line for the
+ * side the user bet (home -3 or away +3), not always the home-relative board.
  */
 export function getLiveTicketState(bet: UserBet): LiveTicketState | null {
   const game = bet.game;
@@ -1097,59 +1108,85 @@ export function getLiveTicketState(bet: UserBet): LiveTicketState | null {
   const as_ = game.away_score ?? 0;
 
   if (bet.bet_type === "moneyline") {
-    const homeBet =
-      bet.team_id === game.home_team_id || bet.bet_side === "home";
-    const winning = homeBet ? hs > as_ : as_ > hs;
+    // Prefer team_id; only use bet_side when team is unknown.
+    const isHome =
+      bet.team_id != null
+        ? bet.team_id === game.home_team_id
+        : bet.bet_side === "home";
+    if (bet.team_id == null && bet.bet_side !== "home" && bet.bet_side !== "away") {
+      return {
+        coverIfNow: 0,
+        label: "Pending",
+        detail: "Moneyline side not set",
+      };
+    }
+    const winning = isHome ? hs > as_ : as_ > hs;
     const tied = hs === as_;
+    const margin = isHome ? hs - as_ : as_ - hs;
     return {
       coverIfNow: tied ? 0 : winning ? 1 : -1,
       label: tied ? "Tied" : winning ? "Winning" : "Losing",
       detail: `Score ${as_}–${hs}`,
-      cashProbability: tied ? 50 : winning ? 62 + Math.min(20, Math.abs(hs - as_) * 3) : 35 - Math.min(20, Math.abs(hs - as_) * 2),
-      currentMargin: homeBet ? hs - as_ : as_ - hs,
+      cashProbability: tied
+        ? 50
+        : winning
+          ? 62 + Math.min(20, Math.abs(margin) * 3)
+          : Math.max(5, 35 - Math.min(20, Math.abs(margin) * 2)),
+      currentMargin: margin,
     };
   }
 
   if (bet.bet_type === "spread" && bet.line !== undefined) {
-    // Spread is home-relative on Game; bet_side / team determines side
-    const homeBet =
-      bet.team_id === game.home_team_id || bet.bet_side === "home";
-    const line = bet.line;
-    // If user bet home + line (home line is typically negative for fav)
-    const homeMargin = hs - as_ + (homeBet ? line : -line);
-    // Actually: standard — home spread -3 means home must win by 3+.
-    // If bet on home at -3: cover if hs + (-3) > as_
-    // If bet on away at +3: cover if as_ + 3 > hs  → as_ - hs + 3 > 0
-    let margin: number;
-    if (homeBet) {
-      margin = hs + line - as_;
-    } else {
-      margin = as_ - line - hs; // away gets opposite
-      // cleaner: away line is -home line
-      margin = as_ + -line - hs;
-    }
+    const isHomeTeam =
+      bet.team_id != null
+        ? bet.team_id === game.home_team_id
+        : bet.bet_side === "home";
+    // Same adjustment as calculateSpreadResult in lib/betting/calculations.ts
+    const adjustedHome = hs + (isHomeTeam ? bet.line : -bet.line);
+    const margin = isHomeTeam
+      ? adjustedHome - as_
+      : as_ - adjustedHome;
+    const push = Math.abs(margin) < 1e-6;
     const cover = margin > 0;
-    const push = Math.abs(margin) < 0.01;
     return {
       coverIfNow: push ? 0 : cover ? 1 : -1,
       label: push ? "Push" : cover ? "Covering" : "Not covering",
-      detail: `Margin ${margin > 0 ? "+" : ""}${margin.toFixed(1)} vs ${line}`,
-      cashProbability: push ? 50 : cover ? 58 + Math.min(25, margin * 4) : 40 - Math.min(25, Math.abs(margin) * 4),
+      detail: `Margin ${margin > 0 ? "+" : ""}${margin.toFixed(1)} · line ${
+        bet.line > 0 ? "+" : ""
+      }${bet.line}`,
+      cashProbability: push
+        ? 50
+        : cover
+          ? 58 + Math.min(25, margin * 4)
+          : Math.max(5, 40 - Math.min(25, Math.abs(margin) * 4)),
       currentMargin: margin,
     };
   }
 
   if (bet.bet_type === "total" && bet.line !== undefined) {
     const total = hs + as_;
-    const over = bet.bet_side === "over" || bet.bet_side !== "under";
+    // Align with calculateTotalResult: only "over" wins when side is over;
+    // missing side stays pending rather than silently treating as over.
+    if (bet.bet_side !== "over" && bet.bet_side !== "under") {
+      return {
+        coverIfNow: 0,
+        label: "Pending",
+        detail: "Total side (over/under) not set",
+      };
+    }
+    const over = bet.bet_side === "over";
     const margin = over ? total - bet.line : bet.line - total;
+    const push = Math.abs(margin) < 1e-6;
     const cover = margin > 0;
-    const push = Math.abs(margin) < 0.01;
     return {
       coverIfNow: push ? 0 : cover ? 1 : -1,
       label: push ? "Push" : cover ? "Winning" : "Losing",
-      detail: `Total ${total} · line ${bet.line}`,
-      cashProbability: push ? 50 : cover ? 55 + Math.min(20, margin * 3) : 42,
+      detail: `Total ${total} · ${over ? "O" : "U"}${bet.line}`,
+      cashProbability: push
+        ? 50
+        : cover
+          ? 55 + Math.min(20, margin * 3)
+          : 42,
       currentMargin: margin,
     };
   }
