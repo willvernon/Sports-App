@@ -1,5 +1,8 @@
 # 🏆 Sports App V2 - Final Status
 
+> **Outdated assumptions:** Early docs treated Supabase as required. The app is mock-data-only today; **user DB/auth vendor is undecided**. Draft SQL: `db/migrations/`. Prefer README + AGENTS.md as source of truth.
+
+
 ## ✅ Project Complete!
 
 All planned features have been successfully implemented. The app is production-ready and optimized for mobile-first usage.
@@ -11,14 +14,14 @@ All planned features have been successfully implemented. The app is production-r
 ### ✅ Core Infrastructure
 
 - **Next.js 14** with App Router and TypeScript
-- **Supabase** for authentication and PostgreSQL database
+- **the user store (vendor undecided)** for authentication and PostgreSQL database
 - **Upstash Redis** for intelligent edge caching
 - **Tailwind CSS** with mobile-first responsive design
 - **Vercel** deployment configuration with cron jobs
 
 ### ✅ Authentication & User Management
 
-- Email/password authentication via Supabase
+- Auth (vendor undecided; not wired today)
 - Protected routes and session management
 - User profiles with favorite teams
 - Secure API key storage (for Kalshi integration)
@@ -133,7 +136,7 @@ Sports-App-V2/
 │       ├── Skeleton.tsx
 │       └── OptimisticButton.tsx
 ├── lib/
-│   ├── supabase/              # Supabase clients
+│   ├── user-store/              # the user store (vendor undecided) clients
 │   ├── redis/                 # Redis caching
 │   ├── espn/                  # ESPN API client
 │   ├── kalshi/                # Kalshi API client
@@ -142,7 +145,7 @@ Sports-App-V2/
 │   ├── types/                 # TypeScript types
 │   ├── constants/             # App constants
 │   └── utils.ts               # Utility functions
-├── supabase/
+├── user-store/
 │   └── migrations/            # Database migrations
 ├── public/                    # Static assets
 ├── .github/workflows/         # CI/CD
@@ -172,7 +175,7 @@ bun install
 
 Copy `env.example` to `.env.local` and fill in your credentials:
 
-- Supabase URL and keys
+- the user store (vendor undecided) URL and keys
 - Upstash Redis credentials
 - Kalshi API credentials
 - Cron secret
@@ -180,8 +183,8 @@ Copy `env.example` to `.env.local` and fill in your credentials:
 ### 3. Run Database Migrations
 
 ```bash
-cd supabase
-supabase db push
+cd db
+# apply adapted db/migrations for your host
 ```
 
 ### 4. Start Development Server
@@ -201,8 +204,8 @@ Visit `http://localhost:3000`
 | **Framework**        | Next.js 14 (App Router) |
 | **Language**         | TypeScript              |
 | **Styling**          | Tailwind CSS            |
-| **Database**         | Supabase (PostgreSQL)   |
-| **Auth**             | Supabase Auth           |
+| **Database**         | the user store (vendor undecided) (PostgreSQL)   |
+| **Auth**             | app auth (vendor undecided)           |
 | **Caching**          | Upstash Redis           |
 | **Deployment**       | Vercel                  |
 | **APIs**             | ESPN, Kalshi            |
@@ -328,7 +331,7 @@ Visit `http://localhost:3000`
 - View analytics data
 - Track error rates
 
-### Supabase Dashboard
+### database dashboard (when a store is chosen)
 
 - Monitor database performance
 - Check auth metrics
@@ -363,7 +366,7 @@ Visit `http://localhost:3000`
 - **Documentation**: See README.md, SETUP.md, DEPLOYMENT.md
 - **Testing Guide**: See TESTING.md
 - **Environment Setup**: See env.example
-- **Database Schema**: See supabase/migrations/
+- **Database Schema**: See db/migrations/
 
 ---
 

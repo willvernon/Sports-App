@@ -1,3 +1,6 @@
+-- HISTORICAL DRAFT: written for Supabase-style auth.users + RLS. User-store vendor is undecided; adapt before applying.
+-- See db/README.md
+
 -- Fix favorite_teams column type if it's wrong
 -- This ensures favorite_teams is TEXT[] not UUID[]
 

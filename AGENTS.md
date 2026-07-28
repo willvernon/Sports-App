@@ -194,7 +194,7 @@ const data = await getCached(key)!; // ❌
 - **Built to last, not just to launch**
 - Error boundaries on all major components
 - Graceful degradation (app works without Redis, Kalshi, etc.)
-- Row-level security (RLS) on all database tables
+- Auth + authorization on any multi-user store (when one is chosen; do not assume a vendor)
 - Environment-based configuration
 - Comprehensive logging (not console.log in production)
 - Type-safe with TypeScript
@@ -350,13 +350,12 @@ When adding new features, evaluate against these criteria:
 - Excellent TypeScript support
 - Industry standard
 
-### Why Supabase?
+### App user data store — **undecided**
 
-- PostgreSQL (proven, scalable)
-- Built-in auth (don't roll your own)
-- Row-level security
-- Real-time subscriptions (future)
-- Great DX
+- Prefs, watchlist, favorites, and (if resurrected) bets need **some** app-owned store
+- Early drafts assumed Supabase (Postgres + Auth + RLS) — see `db/migrations/` as **historical schema only**
+- **Do not wire a vendor until the product path is chosen.** Options remain open (Postgres SaaS, Vercel-native DB, local-only for longer, etc.)
+- Sports/game data is separate: lake / provider path — never put cold sports facts only in the user DB
 
 ### Why Upstash Redis?
 
@@ -478,8 +477,8 @@ Before deploying changes:
 - [ ] Tested without Kalshi (app still works)
 - [ ] Checked TypeScript types
 - [ ] Ran linter
-- [ ] Tested authentication flows
-- [ ] Verified RLS policies
+- [ ] Tested authentication flows (if auth is in use)
+- [ ] Verified auth / data-access rules (if a multi-user store is in use)
 
 ---
 

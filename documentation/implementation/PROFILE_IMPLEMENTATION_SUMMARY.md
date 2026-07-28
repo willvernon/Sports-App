@@ -21,7 +21,7 @@ A complete user profile and preferences system with favorite teams management.
 
 ### Database
 
-5. **`supabase/migrations/002_add_profile_preferences.sql`** - Database schema
+5. **`db/migrations/002_add_profile_preferences.sql`** - Database schema
 
 ### Documentation
 
@@ -97,10 +97,10 @@ profiles (
 
 ### 1. Run the Migration
 
-In Supabase SQL Editor:
+In SQL editor (when a store is chosen):
 
 ```sql
--- Copy and run: supabase/migrations/002_add_profile_preferences.sql
+-- Copy and run: db/migrations/002_add_profile_preferences.sql
 ```
 
 ### 2. Test the Feature

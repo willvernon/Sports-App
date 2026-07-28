@@ -55,7 +55,7 @@ The profile feature allows users to manage their account settings and preference
 
 ### Database
 
-1. **`/supabase/migrations/002_add_profile_preferences.sql`**
+1. **`/db/migrations/002_add_profile_preferences.sql`**
    - Ensures profiles table exists with correct schema
    - Adds `favorite_teams` (TEXT[]) and `kalshi_api_key` columns
    - Creates RLS policies for security
@@ -134,16 +134,16 @@ const nflTeams = await fetch("/api/teams?league=NFL");
 
 ### 1. Run Database Migration
 
-In your Supabase SQL Editor, run:
+In your SQL editor (when a store is chosen), run:
 
 ```bash
-supabase/migrations/002_add_profile_preferences.sql
+db/migrations/002_add_profile_preferences.sql
 ```
 
-Or if using Supabase CLI:
+Or if using the user store (vendor undecided) CLI:
 
 ```bash
-supabase db push
+# apply adapted db/migrations for your host
 ```
 
 ### 2. Verify Migration

@@ -1,6 +1,8 @@
 # Observability & Analytics Guide
 
-This guide explains how to use the observability features added to your Sports App for monitoring user activity, tracking errors, and understanding app usage.
+> **2026-07:** Much of this guide assumed a cloud user DB (historically Supabase) for activity tables. **That path is not wired** and the vendor is **undecided**. Sentry may still apply; DB-backed analytics does not until a store is chosen. Prefer `README.md` / `AGENTS.md`.
+
+This guide explains historical/planned observability patterns for monitoring user activity, tracking errors, and understanding app usage.
 
 ## Overview
 
@@ -408,7 +410,7 @@ const handleAddToWatchlist = async (gameId: string) => {
 
 ### Activity not being tracked
 
-1. Check that `SUPABASE_SERVICE_ROLE_KEY` is set
+1. Check that service credentials are set (if a user store is configured)
 2. Verify the migration has been run
 3. Check server logs for errors
 4. Ensure RLS policies are correct

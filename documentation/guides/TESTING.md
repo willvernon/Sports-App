@@ -256,7 +256,7 @@ When reporting bugs, include:
 Once deployed, monitor:
 
 - **Vercel Analytics**: Page views, performance
-- **Supabase Dashboard**: Database queries, API usage
+- **database dashboard (when a store is chosen)**: Database queries, API usage
 - **Upstash Console**: Redis cache hit rate
 - **Kalshi API**: Rate limit usage
 - **ESPN API**: Request count

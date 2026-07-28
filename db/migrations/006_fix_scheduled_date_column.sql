@@ -1,3 +1,6 @@
+-- HISTORICAL DRAFT: written for Supabase-style auth.users + RLS. User-store vendor is undecided; adapt before applying.
+-- See db/README.md
+
 -- Fix scheduled_date column issue
 -- The games table might have been created with a different column name
 -- This migration ensures the column exists and indexes work

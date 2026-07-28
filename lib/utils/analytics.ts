@@ -1,5 +1,5 @@
 /**
- * Analytics no-ops — Supabase logging removed for local MVP.
+ * Analytics no-ops — remote event logging not wired for local MVP.
  * Re-wire when your pipeline / observability stack is ready.
  */
 

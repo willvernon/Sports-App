@@ -1,3 +1,6 @@
+-- HISTORICAL DRAFT: written for Supabase-style auth.users + RLS. User-store vendor is undecided; adapt before applying.
+-- See db/README.md
+
 -- Add profile preferences columns if they don't exist
 -- This migration is idempotent and safe to run multiple times
 

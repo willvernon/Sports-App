@@ -1,5 +1,8 @@
 # Implementation Complete: Unified Multi-League Game Views + Timezone Fix
 
+> **Outdated assumptions:** Early docs treated Supabase as required. The app is mock-data-only today; **user DB/auth vendor is undecided**. Draft SQL: `db/migrations/`. Prefer README + AGENTS.md as source of truth.
+
+
 ## Summary
 
 Successfully implemented both features:
@@ -22,7 +25,7 @@ Successfully implemented both features:
 
 **Files Modified:**
 
-- `supabase/migrations/004_add_timezone_support.sql` - New migration
+- `db/migrations/004_add_timezone_support.sql` - New migration
 - `lib/utils/date.ts` - New utility file with timezone functions
 - `lib/types/index.ts` - Added timezone to Profile type
 - `app/scores/page.tsx` - Uses getLocalDate() for initial date
@@ -54,10 +57,10 @@ Successfully implemented both features:
 **IMPORTANT:** You need to run the database migration to add the timezone column:
 
 ```bash
-bunx supabase db push
+# adapt db/migrations for your host, then apply
 ```
 
-Or manually apply the migration in your Supabase dashboard:
+Or manually apply the migration in your database dashboard (when a store is chosen):
 
 ```sql
 -- Add timezone column to profiles table

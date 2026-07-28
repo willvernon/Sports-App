@@ -1,3 +1,6 @@
+-- HISTORICAL DRAFT: written for Supabase-style auth.users + RLS. User-store vendor is undecided; adapt before applying.
+-- See db/README.md
+
 -- Add observability tables for tracking user activity and errors
 -- This migration adds minimal but essential monitoring capabilities
 

@@ -8,7 +8,7 @@ This implementation adds **minimal but essential** observability to your Sports 
 
 ### 1. Database Migration
 
-- **`supabase/migrations/003_add_observability.sql`**
+- **`db/migrations/003_add_observability.sql`**
   - Creates `user_activity` table for tracking user actions
   - Creates `error_logs` table for error monitoring
   - Adds `get_app_stats()` function for quick health checks
@@ -57,17 +57,17 @@ This implementation adds **minimal but essential** observability to your Sports 
 
 ### 1. Run the Migration
 
-In your Supabase dashboard:
+In your database dashboard (when a store is chosen):
 
 1. Go to SQL Editor
-2. Copy and paste the contents of `supabase/migrations/003_add_observability.sql`
+2. Copy and paste the contents of `db/migrations/003_add_observability.sql`
 3. Run the migration
 
-Or use Supabase CLI:
+Or use the user store (vendor undecided) CLI:
 
 ```bash
-cd supabase
-supabase db push
+cd db
+# apply adapted db/migrations for your host
 ```
 
 ### 2. Set Up Environment Variables
@@ -82,8 +82,9 @@ ADMIN_KEY=your-random-admin-key-here
 Make sure these are already set (they should be):
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=your-url
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+# Only if/when a user store is chosen (vendor undecided):
+# USER_DB_URL=
+# USER_DB_SERVICE_KEY=
 CRON_SECRET=your-cron-secret
 ```
 
@@ -186,7 +187,7 @@ Cleanup runs every Sunday at 2 AM via Vercel cron.
 
 **Zero cost increase** for your current usage (10-50 users):
 
-- Supabase free tier: 500 MB database (plenty for logs)
+- managed Postgres free tiers (vendor TBD): 500 MB database (plenty for logs)
 - Vercel free tier: Includes cron jobs
 - Minimal storage: ~1-2 MB per month for 50 active users
 
@@ -212,7 +213,7 @@ Cleanup runs every Sunday at 2 AM via Vercel cron.
 
 These are intentionally left out to keep things simple:
 
-- ❌ Real-time dashboards (use Supabase dashboard for now)
+- ❌ Real-time dashboards (use database dashboard (when a store is chosen) for now)
 - ❌ Complex analytics (add when you have 100+ users)
 - ❌ A/B testing (add when you need it)
 - ❌ User session tracking (add in Phase 2)
@@ -264,7 +265,7 @@ Optimize only if needed:
 
 ### Activity not being tracked
 
-- Verify SUPABASE_SERVICE_ROLE_KEY is set
+- Verify service credentials are set (if a user store is configured)
 - Check that migration was run successfully
 - Look for errors in Vercel logs
 
@@ -279,7 +280,7 @@ Optimize only if needed:
 Refer to:
 
 - **`OBSERVABILITY_GUIDE.md`** - Detailed usage guide
-- **Supabase Dashboard** - View your data directly
+- **database dashboard (when a store is chosen)** - View your data directly
 - **Vercel Logs** - Debug any issues
 
 ## Summary

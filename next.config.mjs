@@ -64,7 +64,7 @@ const nextConfig = {
   },
   typescript: {
     // Note: This allows production builds to successfully complete even with type errors
-    // In production, run `supabase gen types typescript` to generate proper database types
+    // Temporary: allow build without strict generated DB types (user store undecided)
     ignoreBuildErrors: true,
   },
   eslint: {

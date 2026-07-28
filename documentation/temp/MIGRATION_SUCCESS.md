@@ -1,5 +1,8 @@
 # ✅ Database Migrations Applied Successfully!
 
+> **Outdated assumptions:** Early docs treated Supabase as required. The app is mock-data-only today; **user DB/auth vendor is undecided**. Draft SQL: `db/migrations/`. Prefer README + AGENTS.md as source of truth.
+
+
 ## Migrations Applied
 
 All new migrations have been successfully pushed to the database:

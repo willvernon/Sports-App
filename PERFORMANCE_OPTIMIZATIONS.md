@@ -120,27 +120,13 @@ await client.set(key, value, { ex: ttl });
 
 ---
 
-### 6. ✅ Batched Supabase Queries
+### 6. ✅ Batched user-store queries (historical note)
 
-**File:** `app/api/games/route.ts`
+**File:** `app/api/games/route.ts` (route no longer present on this branch)
 
-**Before:** Sequential queries
+Earlier work batched profile + watchlist reads with `Promise.all` against a cloud user DB. That path is **not wired today**; user data is mock/`localStorage`, and the backend vendor is **undecided**. Keep the lesson: parallelize independent reads when a real store exists.
 
-```typescript
-const { data: profile } = await supabase.from("profiles")...
-const { data: watchlist } = await supabase.from("user_watchlist")...
-```
-
-**After:** Parallel Promise.all
-
-```typescript
-const [profileResult, watchlistResult] = await Promise.all([
-  supabase.from("profiles").select("favorite_teams")...,
-  supabase.from("user_watchlist").select("game_id")...
-]);
-```
-
-**Impact:** 30-50ms faster per request
+**Impact (when applicable):** 30-50ms faster per request
 
 ---
 

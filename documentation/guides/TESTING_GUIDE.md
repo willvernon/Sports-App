@@ -1,5 +1,7 @@
 # Testing Guide - Favorite Teams Feature
 
+> **2026-07:** Prefs/favorites are **localStorage / mock** today. SQL steps below are **optional drafts** only if you later adopt `db/migrations/` on a chosen host. Supabase is **not** required.
+
 ## Quick Start
 
 ### 1. First Time Setup
@@ -7,10 +9,10 @@
 If you haven't run the migrations yet:
 
 ```bash
-# Navigate to Supabase Dashboard → SQL Editor
+# Navigate to database dashboard (when a store is chosen) → SQL Editor
 # Run the migrations in order:
-# 1. supabase/migrations/001_initial_schema.sql
-# 2. supabase/migrations/002_add_profile_preferences.sql
+# 1. db/migrations/001_initial_schema.sql
+# 2. db/migrations/002_add_profile_preferences.sql
 ```
 
 ### 2. Test Favorite Teams Selection
@@ -121,13 +123,13 @@ fetch('/api/teams').then(r => r.json()).then(console.log)
 **Common causes:**
 
 - Not authenticated (401 error)
-- Supabase RLS policy issue
+- the user store (vendor undecided) RLS policy issue
 - Migration not run
 
 **Fix:**
 
 ```sql
--- In Supabase SQL Editor, verify policies exist:
+-- In SQL editor (when a store is chosen), verify policies exist:
 SELECT * FROM pg_policies WHERE tablename = 'profiles';
 ```
 
@@ -164,7 +166,7 @@ SELECT * FROM pg_policies WHERE tablename = 'profiles';
 ### Check Favorite Teams in Database
 
 ```sql
--- In Supabase SQL Editor
+-- In SQL editor (when a store is chosen)
 SELECT id, email, favorite_teams, updated_at
 FROM profiles
 WHERE id = auth.uid();
@@ -175,7 +177,7 @@ WHERE id = auth.uid();
 ### Check Watchlist Entries
 
 ```sql
--- In Supabase SQL Editor
+-- In SQL editor (when a store is chosen)
 SELECT w.*, g.home_team_id, g.away_team_id
 FROM user_watchlist w
 LEFT JOIN games g ON w.game_id = g.id
@@ -189,7 +191,7 @@ LIMIT 10;
 ### Check Team Count
 
 ```sql
--- In Supabase SQL Editor
+-- In SQL editor (when a store is chosen)
 SELECT league, COUNT(*) as team_count
 FROM teams
 GROUP BY league
@@ -256,4 +258,4 @@ If issues persist:
 2. Check browser console for errors
 3. Verify environment variables are set
 4. Ensure migrations have run successfully
-5. Check Supabase dashboard for RLS policy errors
+5. Check database dashboard (when a store is chosen) for RLS policy errors

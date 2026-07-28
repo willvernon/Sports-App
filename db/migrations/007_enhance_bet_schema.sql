@@ -1,3 +1,6 @@
+-- HISTORICAL DRAFT: written for Supabase-style auth.users + RLS. User-store vendor is undecided; adapt before applying.
+-- See db/README.md
+
 -- Migration: Enhance bet schema for comprehensive bet tracking
 -- Adds support for sportsbook tracking, parlay bets, and prop bets
 

@@ -94,3 +94,57 @@ Work journal — decisions, pivots, next. Not full docs.
 > `claude/sports-tracking-ux-v5kv49` is an **unrelated history** — a from-scratch app built when this repo briefly appeared empty. Not part of this lineage.
 
 ---
+
+## *2026-07-28*
+
+### Production-readiness snapshot (where we are)
+> UI is a strong design demo; not ready for real multi-user production. `getProvider()` always returns `mockProvider`. Auth/DB/API not wired. Bets parked on main (`a1a29355`).
+
+**Overall:** internal demo / maybe friends-alpha with a fake-data banner — **not** public beta or production.
+
+| Area | Score | Notes |
+| --- | ---: | --- |
+| Home / scores UI | 70% | Polished responsive slate |
+| Game cards | 75% | Dense at-a-glance; mock values |
+| Game detail | 40% | Modal only — biggest structural gap |
+| Team / player pages | 65% | Strong layout; mock stats |
+| Search | 45% | Players + teams only; no games |
+| Profile / prefs | 35% | `localStorage` only |
+| Watchlist / favorites | 25% | Client-only; known dialog bug |
+| Bet tracking | 15% | Parked; out of nav |
+| Live scores / polling | 20% | Hooks exist; no real feed |
+| Real sports data | 10% | ESPN client unused |
+| Redis cache | 10% | Stub only |
+| Auth / multi-user | 0% | No login path in app |
+| User store (was Supabase) | 10% | Vendor **undecided**; draft SQL in `db/migrations/` only |
+| Product APIs | 5% | Sentry example only |
+| Kalshi / markets | 5% | Vision |
+| Sentry | 50% | SDK present; example pages still in tree |
+| Deploy / build | 40% | `typescript.ignoreBuildErrors: true` |
+| Tests | 20% | Thin Playwright |
+| Mobile shell / nav | 70% | Intentional |
+| PWA / offline | 30% | Manifest only |
+
+**Critical path to allow users:**
+1. Real data behind `SportsDataProvider` (cold slate + live overlay)
+2. Auth + app user store for prefs/watchlist (vendor **undecided**; bets if resurrected)
+3. Game detail as a route
+4. Drop example surfaces; turn off `ignoreBuildErrors`
+5. Honest empty/error states when APIs fail
+
+### Backend assumption cleanup
+> Supabase is no longer the assumed user DB/auth path.
+
+- Renamed `supabase/migrations` → `db/migrations` with README marking schema as historical
+- Neutralized AGENTS/README/guides: user store **undecided**; mock UI needs no cloud DB
+- Temp docs bannered as outdated; early Supabase env/setup instructions retired from living guides
+
+### Session status — **parked**
+> No more work right now. Resume later from this snapshot.
+
+- Readiness table + critical path recorded above
+- Supabase assumption retired; do not reintroduce as required setup
+- Doc/schema cleanup committed with this session
+- Next time: pick up critical path when ready (real data provider first; user-store vendor still open)
+
+---

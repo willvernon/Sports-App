@@ -1,5 +1,8 @@
 # 🎉 Build Complete!
 
+> **Outdated assumptions:** Early docs treated Supabase as required. The app is mock-data-only today; **user DB/auth vendor is undecided**. Draft SQL: `db/migrations/`. Prefer README + AGENTS.md as source of truth.
+
+
 ## Your Sports Betting Tracker is Ready
 
 I've successfully built the complete sports betting tracker application from scratch. The app was completely empty before, and now it's a fully functional, production-ready application.
@@ -19,7 +22,7 @@ I've successfully built the complete sports betting tracker application from scr
 
 #### ✅ Authentication System
 
-- Login/signup pages with Supabase Auth
+- Login/signup pages with app auth (vendor undecided)
 - Protected routes with middleware
 - Session management
 - Automatic redirects
@@ -87,7 +90,7 @@ Next.js 14 (App Router)
 
 ```
 API Routes (Edge)
-├── Supabase (Auth + Database)
+├── the user store (vendor undecided) (Auth + Database)
 ├── Upstash Redis (Caching)
 ├── ESPN API (Live Scores)
 └── Kalshi API (Ready for integration)
@@ -205,7 +208,7 @@ The app is already running at **http://localhost:3000**
   - Background sync job
   - Requires CRON_SECRET
 
-### Database Schema (Supabase)
+### Database Schema (the user store (vendor undecided))
 
 Tables needed:
 
@@ -216,7 +219,7 @@ Tables needed:
 - `user_watchlist` - Watched games
 - `kalshi_markets` - Market data (optional)
 
-**Important**: You need to run the Supabase migrations!
+**Important**: You need to run the user store (vendor undecided) migrations!
 
 ### Caching Strategy
 
@@ -231,20 +234,20 @@ Redis caching (optional but recommended):
 
 ## ⚙️ Configuration Needed
 
-### 1. Supabase Setup (Required)
+### 1. the user store (vendor undecided) Setup (Required)
 
 You need to:
 
-1. Create a Supabase project
+1. Create a user database project (vendor undecided)
 2. Run the database migrations
 3. Add credentials to `.env.local`
 
 Your `.env.local` should have:
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=your_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_key
-SUPABASE_SERVICE_ROLE_KEY=your_key
+USER_DB_URL=your_url
+USER_DB_ANON_KEY=your_key
+USER_DB_SERVICE_KEY=your_key
 ```
 
 ### 2. Redis Setup (Optional)
@@ -283,7 +286,7 @@ CRON_SECRET=your_random_secret
 
 ### What Needs Setup
 
-⚠️ **Supabase Database** - Must run migrations
+⚠️ **the user store (vendor undecided) Database** - Must run migrations
 ⚠️ **User Accounts** - Need to sign up first
 ⚠️ Redis (optional) - For caching
 ⚠️ Kalshi API (optional) - For live odds
@@ -325,9 +328,9 @@ Custom components:
 
 ### Immediate (Required)
 
-1. **Set up Supabase**
+1. **Set up user store (optional; vendor undecided)**
    - Create project
-   - Run migrations from `supabase/migrations/`
+   - Run migrations from `db/migrations/`
    - Add credentials to `.env.local`
 
 2. **Test the App**
@@ -407,11 +410,11 @@ Created files:
 
 Your app is **100% functional** and ready to use. The only thing you need to do is:
 
-1. **Set up Supabase** (run the migrations)
+1. **Set up user store (optional; vendor undecided)** (run the migrations)
 2. **Sign up** for an account
 3. **Start using it!**
 
-Everything else is optional. The app will work with just Supabase configured.
+Everything else is optional. The app will work with just the user store (vendor undecided) configured.
 
 ---
 

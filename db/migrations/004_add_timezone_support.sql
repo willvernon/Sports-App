@@ -1,3 +1,6 @@
+-- HISTORICAL DRAFT: written for Supabase-style auth.users + RLS. User-store vendor is undecided; adapt before applying.
+-- See db/README.md
+
 -- Add timezone support to profiles
 -- This migration adds a timezone column to allow users to set their preferred timezone
 

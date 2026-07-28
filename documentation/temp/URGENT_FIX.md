@@ -1,5 +1,8 @@
 # Urgent Fixes Applied
 
+> **Outdated assumptions:** Early docs treated Supabase as required. The app is mock-data-only today; **user DB/auth vendor is undecided**. Draft SQL: `db/migrations/`. Prefer README + AGENTS.md as source of truth.
+
+
 ## Issues Found
 
 1. **UUID Error**: Database had `favorite_teams` column with wrong type (UUID[] instead of TEXT[])
@@ -10,9 +13,9 @@
 
 ### 1. Database Schema Fix
 
-**File**: `supabase/migrations/003_fix_favorite_teams_type.sql`
+**File**: `db/migrations/003_fix_favorite_teams_type.sql`
 
-Run this migration in Supabase SQL Editor:
+Run this migration in SQL editor (when a store is chosen):
 
 ```sql
 -- This will drop and recreate the favorite_teams column with correct type
@@ -63,9 +66,9 @@ Changed from `teams:all` to `teams:v2:all` to force fresh fetch and bypass old c
 ### Step 1: Run the Migration
 
 ```bash
-# Go to Supabase Dashboard → SQL Editor
+# Go to database dashboard (when a store is chosen) → SQL Editor
 # Copy and paste the contents of:
-# supabase/migrations/003_fix_favorite_teams_type.sql
+# db/migrations/003_fix_favorite_teams_type.sql
 # Click "Run"
 ```
 
@@ -96,7 +99,7 @@ Or wait for cache to expire (7 days), or restart the app to force new fetch.
 ### Check Database Type
 
 ```sql
--- In Supabase SQL Editor
+-- In SQL editor (when a store is chosen)
 SELECT column_name, data_type, udt_name
 FROM information_schema.columns
 WHERE table_name = 'profiles' AND column_name = 'favorite_teams';

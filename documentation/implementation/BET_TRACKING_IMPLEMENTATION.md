@@ -8,7 +8,7 @@ Successfully implemented a comprehensive bet tracking system supporting all majo
 
 ### 1. Database Schema Enhancement ✅
 
-**File:** `supabase/migrations/007_enhance_bet_schema.sql`
+**File:** `db/migrations/007_enhance_bet_schema.sql`
 
 Added new columns to `user_bets` table:
 
@@ -354,7 +354,7 @@ Mobile-optimized interactions:
 
 ### New Files
 
-1. `supabase/migrations/007_enhance_bet_schema.sql`
+1. `db/migrations/007_enhance_bet_schema.sql`
 2. `app/api/bets/[id]/route.ts`
 3. `components/bets/EditBetSheet.tsx`
 4. `components/bets/SwipeableBetCard.tsx`
@@ -373,10 +373,10 @@ Mobile-optimized interactions:
 To apply the database changes, run:
 
 ```bash
-# If using Supabase CLI
-supabase db push
+# If using the user store (vendor undecided) CLI
+# apply adapted db/migrations for your host
 
-# Or apply migration manually in Supabase dashboard
+# Or apply migration manually in database dashboard (when a store is chosen)
 # Copy contents of 007_enhance_bet_schema.sql
 ```
 

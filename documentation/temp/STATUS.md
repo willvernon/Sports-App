@@ -1,12 +1,15 @@
 # Project Status - Sports Betting App
 
+> **Outdated assumptions:** Early docs treated Supabase as required. The app is mock-data-only today; **user DB/auth vendor is undecided**. Draft SQL: `db/migrations/`. Prefer README + AGENTS.md as source of truth.
+
+
 ## ✅ COMPLETED (Ready to Use)
 
 ### Backend & Infrastructure (100%)
 
 - ✅ Next.js 14 with TypeScript
 - ✅ Tailwind CSS with mobile-first design
-- ✅ Supabase database schema with RLS
+- ✅ Draft SQL schema (historical; host undecided)
 - ✅ Upstash Redis caching layer
 - ✅ Kalshi API client with odds conversion
 - ✅ ESPN API client for live scores
@@ -58,17 +61,17 @@
 cp env.example .env.local
 
 # Add your credentials:
-# - Supabase URL and keys
+# - the user store (vendor undecided) URL and keys
 # - Upstash Redis URL and token
 # - (Optional) Kalshi private key
 ```
 
 ### 2. Run Database Migration
 
-Go to Supabase dashboard → SQL Editor → Run:
+Go to database dashboard (when a store is chosen) → SQL Editor → Run:
 
 ```sql
--- Copy contents from supabase/migrations/001_initial_schema.sql
+-- Copy contents from db/migrations/001_initial_schema.sql
 ```
 
 ### 3. Start Development Server

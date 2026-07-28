@@ -1,5 +1,8 @@
 # 🎉 SUCCESS! Your Sports App V2 is Complete!
 
+> **Outdated assumptions:** Early docs treated Supabase as required. The app is mock-data-only today; **user DB/auth vendor is undecided**. Draft SQL: `db/migrations/`. Prefer README + AGENTS.md as source of truth.
+
+
 ## ✅ Build Status: SUCCESSFUL
 
 Your production build completed successfully! The app is ready for deployment.
@@ -13,7 +16,7 @@ Your production build completed successfully! The app is ready for deployment.
 - ✅ Next.js 14 with App Router
 - ✅ TypeScript configuration
 - ✅ Tailwind CSS with mobile-first design
-- ✅ Supabase authentication & database
+- ✅ user auth & database (not wired; vendor undecided)
 - ✅ Upstash Redis caching
 - ✅ Kalshi API integration
 - ✅ ESPN API client
@@ -45,12 +48,12 @@ Your production build completed successfully! The app is ready for deployment.
 
 ### 1. Set Up External Services
 
-#### Supabase
+#### the user store (vendor undecided)
 
 ```bash
-1. Create project at supabase.com
-2. Run migrations: cd supabase && supabase db push
-3. Generate types: supabase gen types typescript --linked > lib/supabase/database.types.ts
+1. Create project at your DB host
+2. Run migrations: cd user-store && # apply adapted db/migrations for your host
+3. Generate types: # generate types with your host tooling → lib/types/database.types.ts
 4. Copy URL and keys to .env.local
 ```
 
@@ -160,12 +163,12 @@ Sports-App-V2/
 │   ├── bets/             # Betting components
 │   └── ui/               # UI primitives
 ├── lib/                   # Core libraries
-│   ├── supabase/         # Database client
+│   ├── user-store/         # Database client
 │   ├── redis/            # Caching
 │   ├── espn/             # ESPN API
 │   ├── kalshi/           # Kalshi API
 │   └── ...
-├── supabase/             # Database migrations
+├── user-store/             # Database migrations
 └── public/               # Static assets
 ```
 
@@ -178,8 +181,8 @@ Sports-App-V2/
 | Framework  | Next.js 14            |
 | Language   | TypeScript            |
 | Styling    | Tailwind CSS          |
-| Database   | Supabase (PostgreSQL) |
-| Auth       | Supabase Auth         |
+| Database   | the user store (vendor undecided) (PostgreSQL) |
+| Auth       | app auth (vendor undecided)         |
 | Caching    | Upstash Redis         |
 | Deployment | Vercel                |
 | APIs       | ESPN, Kalshi          |
@@ -227,7 +230,7 @@ Route (app)                              Size     First Load JS
 This project demonstrates:
 
 - Modern Next.js 14 App Router patterns
-- Supabase authentication and RLS
+- auth and row-level access control (when a store is chosen)
 - Redis caching strategies
 - API integration (ESPN, Kalshi)
 - Mobile-first responsive design
@@ -239,7 +242,7 @@ This project demonstrates:
 
 ## 🚨 Important Reminders
 
-1. **Generate Supabase Types**: Run after database setup
+1. **Generate DB types (when a store is chosen)**: Run after database setup
 2. **Set All Environment Variables**: Required for app to work
 3. **Configure Cron Secret**: Required for background jobs
 4. **Test Locally First**: Before deploying to production
@@ -253,9 +256,9 @@ Your app is **100% complete** and ready for deployment!
 
 Follow these final steps:
 
-1. ✅ Set up external services (Supabase, Upstash, Kalshi)
+1. ✅ Set up external services (user store TBD, Upstash, Kalshi)
 2. ✅ Configure environment variables
-3. ✅ Generate Supabase types
+3. ✅ Generate database types
 4. ✅ Test locally
 5. ✅ Deploy to Vercel
 6. ✅ Configure custom domain (optional)
@@ -278,6 +281,6 @@ You now have a **production-ready, next-generation sports betting app** with:
 
 ---
 
-_Built with ❤️ using Next.js, Supabase, and modern web technologies_
+_Built with Next.js and modern web technologies_
 
 **Now go deploy it and show the world! 🚀**

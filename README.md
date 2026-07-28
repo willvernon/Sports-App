@@ -92,7 +92,7 @@ These were decided deliberately. Don't reverse them without a reason.
 
 ## 4. Current state — what is actually true today
 
-> ⚠️ An earlier version of this README claimed the ESPN integration, Supabase schema, Redis caching and a set of `/api/*` routes were complete. **On this branch they are not wired up.** That section was removed rather than corrected, because a stale status section is worse than none.
+> ⚠️ An earlier version of this README claimed ESPN integration, a cloud user DB (then Supabase), Redis caching, and `/api/*` routes were complete. **They are not.** User data backend is **undecided**; draft SQL lives in `db/migrations/` only as history. Stale “done” claims were removed rather than half-corrected.
 
 ### Built and working
 
@@ -106,9 +106,9 @@ These were decided deliberately. Don't reverse them without a reason.
 
 ### Data reality
 
-**The app runs entirely on mock data.** `lib/data/index.ts` returns `mockProvider` unconditionally. `lib/espn/client.ts` and `lib/redis/client.ts` exist but are not on the provider path. The only API route is Sentry's example.
+**The app runs entirely on mock data.** `lib/data/index.ts` returns `mockProvider` unconditionally. `lib/espn/client.ts` and `lib/redis/client.ts` exist but are not on the provider path. The only API route is Sentry's example. Prefs/watchlist use browser `localStorage` (`lib/data/mock/storage.ts`).
 
-This is deliberate for now — the UI is being designed against the `SportsDataProvider` interface so a real implementation can be dropped in without touching components.
+This is deliberate for now — the UI is designed against `SportsDataProvider` so a real sports-data implementation can drop in without rewriting components. **User auth and multi-device sync are not product decisions yet** — early docs mentioned Supabase; treat that as outdated, not a plan.
 
 ### Not built yet
 

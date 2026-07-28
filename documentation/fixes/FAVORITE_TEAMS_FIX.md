@@ -68,7 +68,7 @@
 
 **Impact:** Provides automated watchlist management based on favorite teams
 
-### 6. `/supabase/migrations/001_initial_schema.sql` (NEW)
+### 6. `/db/migrations/001_initial_schema.sql` (NEW)
 
 **Changes:**
 
@@ -88,7 +88,7 @@ User selects favorite teams
     ↓
 FavoriteTeamsSheet calls updateFavoriteTeams()
     ↓
-Profile API updates favorite_teams array in Supabase
+Profile API updates favorite_teams array in the user store (vendor undecided)
     ↓
 useProfile hook calls /api/watchlist/sync
     ↓
@@ -106,7 +106,7 @@ User sees games in both "My Teams" and "Watching" tabs
 - [ ] Open Favorite Teams sheet - should show teams from all 4 leagues
 - [ ] Select multiple teams from different leagues
 - [ ] Save and verify count updates on profile page
-- [ ] Check Supabase profiles table - favorite_teams should be saved
+- [ ] Check the user store (vendor undecided) profiles table - favorite_teams should be saved
 - [ ] Navigate to Scores page, select "My Teams" tab
 - [ ] Should only show games with selected teams
 - [ ] Navigate to "Watching" tab
@@ -142,7 +142,7 @@ User sees games in both "My Teams" and "Watching" tabs
 If the database is already set up, run migrations in order:
 
 ```bash
-# In Supabase SQL Editor
+# In SQL editor (when a store is chosen)
 # 1. Run 001_initial_schema.sql (if tables don't exist)
 # 2. Run 002_add_profile_preferences.sql (already exists)
 ```

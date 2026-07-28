@@ -1,5 +1,8 @@
 # Fixes Applied: Duplicate Games & Auto-Star Favorite Teams
 
+> **Outdated assumptions:** Early docs treated Supabase as required. The app is mock-data-only today; **user DB/auth vendor is undecided**. Draft SQL: `db/migrations/`. Prefer README + AGENTS.md as source of truth.
+
+
 ## Issues Fixed
 
 ### 1. ✅ Duplicate Games Showing
@@ -49,7 +52,7 @@ if (gameIdsToAdd.length > 0) {
     game_id: gameId,
   }));
 
-  await supabase
+  await db
     .from("user_watchlist")
     .upsert(watchlistEntries, { onConflict: "user_id,game_id" });
 
@@ -64,7 +67,7 @@ if (gameIdsToAdd.length > 0) {
    - Added auto-star logic for favorite team games
    - Uses upsert to prevent duplicate watchlist entries
 
-2. **`supabase/migrations/005_add_watchlist_update_policy.sql`** (NEW)
+2. **`db/migrations/005_add_watchlist_update_policy.sql`** (NEW)
    - Added UPDATE policy for user_watchlist table
    - Required for upsert operations to work properly
 
@@ -73,10 +76,10 @@ if (gameIdsToAdd.length > 0) {
 Run this migration to add the UPDATE policy:
 
 ```bash
-bunx supabase db push
+# adapt db/migrations for your host, then apply
 ```
 
-Or manually apply in Supabase dashboard:
+Or manually apply in database dashboard (when a store is chosen):
 
 ```sql
 DROP POLICY IF EXISTS "Users can update own watchlist" ON user_watchlist;
