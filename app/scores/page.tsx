@@ -1,8 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import dynamic from "next/dynamic";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { X } from "lucide-react";
@@ -11,6 +10,7 @@ import { PeriodTabs } from "@/components/layout/PeriodTabs";
 import { SportSelector, type SportValue } from "@/components/layout/SportSelector";
 import { GamesFilterMenu } from "@/components/layout/GamesFilterMenu";
 import { GameCard } from "@/components/scores/GameCard";
+import { DateSeparator } from "@/components/scores/DateSeparator";
 import { FantasyBin } from "@/components/fantasy/FantasyBin";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useGames } from "@/lib/hooks/useGames";
@@ -18,18 +18,11 @@ import { useFantasyRoster } from "@/lib/hooks/useFantasyRoster";
 import { useToggleWatch } from "@/lib/hooks/useToggleWatch";
 import { useProfile } from "@/lib/hooks/useProfile";
 import { getProvider } from "@/lib/data";
-import type { DateScope, GamesFilter } from "@/lib/types";
-
-const GameDetailSheet = dynamic(
-  () =>
-    import("@/components/scores/GameDetailSheet").then(
-      (mod) => mod.GameDetailSheet
-    ),
-  { ssr: false }
-);
+import { groupGamesByLocalDay } from "@/lib/utils/date";
+import type { DateScope, Game, GamesFilter } from "@/lib/types";
 
 const SPORTS: SportValue[] = ["all", "NFL", "NBA", "CFB", "CBB"];
-const SCOPES: DateScope[] = ["yesterday", "today", "upcoming"];
+const SCOPES: DateScope[] = ["previous", "yesterday", "today", "upcoming"];
 const FILTERS: GamesFilter[] = ["all", "teams", "leagues", "watching"];
 
 /**
@@ -55,16 +48,40 @@ function parseFilter(value: string | null): GamesFilter | null {
     : null;
 }
 
+function gameHref(gameId: string): string {
+  return `/games/${encodeURIComponent(gameId)}`;
+}
+
+/** Instant detail paint from the slate without waiting on /api/games/[id]. */
+function seedGameCache(
+  queryClient: ReturnType<typeof useQueryClient>,
+  game: Game
+) {
+  queryClient.setQueryData(["game", game.id], game);
+}
+
 function ScoresContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const teamId = searchParams.get("team");
 
   const { profile } = useProfile();
 
   const sportParam = parseSport(searchParams.get("sport"));
   const filterParam = parseFilter(searchParams.get("filter"));
-  const dateScope = parseScope(searchParams.get("scope")) ?? "today";
+  const scopeParam = parseScope(searchParams.get("scope"));
+
+  /*
+   * Default window is always **today**.
+   *
+   * If the user didn't pick a scope (bare /scores) and today's slate is
+   * truly empty, fall back to upcoming so the app never opens on a dead
+   * board during offseason. Explicit `?scope=today` always stays on today.
+   */
+  const [emptyTodayFallback, setEmptyTodayFallback] = useState(false);
+  const dateScope: DateScope =
+    scopeParam ?? (emptyTodayFallback ? "upcoming" : "today");
 
   /*
    * "Open the app and land where I set it."
@@ -77,17 +94,36 @@ function ScoresContent() {
   const sport: SportValue = sportParam ?? profile?.default_league ?? "all";
   const filter: GamesFilter = filterParam ?? profile?.default_filter ?? "all";
 
-  const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
-
   const effectiveSport: SportValue = teamId ? "all" : sport;
   const effectiveFilter: GamesFilter = teamId ? "all" : filter;
 
-  const { data: gamesData, isLoading: gamesLoading } = useGames(
-    effectiveSport,
-    dateScope,
-    effectiveFilter,
-    teamId
-  );
+  const {
+    data: gamesData,
+    isLoading: gamesLoading,
+    isError: gamesError,
+    isFetching: gamesFetching,
+    refetch: refetchGames,
+  } = useGames(effectiveSport, dateScope, effectiveFilter, teamId);
+
+  useEffect(() => {
+    // User (or a link) chose a scope — never auto-override it.
+    if (scopeParam != null) {
+      setEmptyTodayFallback(false);
+      return;
+    }
+    // Already fell back; wait for a new landing (scope still absent).
+    if (emptyTodayFallback) return;
+    if (gamesLoading || gamesError || !gamesData) return;
+    if (gamesData.games.length === 0) {
+      setEmptyTodayFallback(true);
+    }
+  }, [
+    scopeParam,
+    emptyTodayFallback,
+    gamesLoading,
+    gamesError,
+    gamesData,
+  ]);
   const { data: fantasyPlayers, isLoading: fantasyLoading } = useFantasyRoster();
   const { data: teams } = useQuery({
     queryKey: ["teams"],
@@ -99,20 +135,23 @@ function ScoresContent() {
 
   const games = useMemo(() => gamesData?.games ?? [], [gamesData?.games]);
   const watchlist = gamesData?.watchlist ?? [];
+  const userTimezone =
+    profile?.timezone ||
+    (typeof Intl !== "undefined"
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone
+      : undefined);
 
-  const selectedGame =
-    selectedGameId == null
-      ? null
-      : (games.find((g) => g.id === selectedGameId) ?? null);
-
-  useEffect(() => {
-    if (!selectedGameId || gamesLoading) return;
-    const list = gamesData?.games;
-    if (!list) return;
-    if (!list.some((g) => g.id === selectedGameId)) {
-      setSelectedGameId(null);
+  /** Multi-day scopes get day headers; single-day tabs stay a clean grid. */
+  const gamesByDay = useMemo(() => {
+    if (
+      dateScope === "today" ||
+      dateScope === "yesterday" ||
+      games.length === 0
+    ) {
+      return null;
     }
-  }, [selectedGameId, gamesData?.games, gamesLoading]);
+    return groupGamesByLocalDay(games, userTimezone);
+  }, [games, dateScope, userTimezone]);
 
   const teamLabel =
     teams?.find((t) => t.id === teamId)?.abbreviation ??
@@ -142,110 +181,134 @@ function ScoresContent() {
   const showLeagueBadge = Boolean(teamId) || sport === "all" || filter !== "all";
 
   return (
-    <>
-      <AppShell width="feed">
-        {/*
-          Fantasy sits directly under the nav, above the league chips — it's a
-          glanceable strip rather than a section, so it reads as part of the
-          header furniture instead of competing with the slate for the first
-          screen.
-        */}
-        <div className="mb-4">
-          <FantasyBin players={fantasyPlayers ?? []} isLoading={fantasyLoading} />
+    <AppShell width="feed">
+      {/*
+        Fantasy sits directly under the nav, above the league chips — it's a
+        glanceable strip rather than a section, so it reads as part of the
+        header furniture instead of competing with the slate for the first
+        screen.
+      */}
+      <div className="mb-4">
+        <FantasyBin players={fantasyPlayers ?? []} isLoading={fantasyLoading} />
+      </div>
+
+      {teamId && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/teams/${teamId}`}
+            className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium hover:bg-white/15"
+          >
+            Team: {teamLabel} → Dashboard
+          </Link>
+          <button
+            type="button"
+            aria-label="Clear team filter"
+            className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10"
+            onClick={() => replaceParams({ team: null })}
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
+      )}
 
-        {teamId && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={`/teams/${teamId}`}
-              className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium hover:bg-white/15"
-            >
-              Team: {teamLabel} → Dashboard
-            </Link>
-            <button
-              type="button"
-              aria-label="Clear team filter"
-              className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10"
-              onClick={() => replaceParams({ team: null })}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-
+      {/*
+        Games first, always. Personal bet tracking is parked — the slate and
+        fantasy glance are the whole job of this page for now.
+      */}
+      <div className="space-y-4">
         {/*
-          Games first, always. Personal bet tracking is parked — the slate and
-          fantasy glance are the whole job of this page for now.
+          Controls stack on mobile and share a line from lg when they fit.
+          They *wrap* rather than compress: a chip row squeezed into a
+          scroll container hides options behind a gesture, which is the
+          opposite of one-tap. Wrapping to a second line costs ~44px and
+          keeps every option visible.
         */}
-        <div className="space-y-4">
-          {/*
-            Controls stack on mobile and share a line from lg when they fit.
-            They *wrap* rather than compress: a chip row squeezed into a
-            scroll container hides options behind a gesture, which is the
-            opposite of one-tap. Wrapping to a second line costs ~44px and
-            keeps every option visible.
-          */}
-          <div className="space-y-3 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4 lg:gap-y-3 lg:space-y-0">
-            {!teamId && (
-              <>
-                <SportSelector
-                  value={sport}
-                  onChange={(value) => replaceParams({ sport: value })}
-                />
-                <GamesFilterMenu
-                  filter={filter}
-                  onFilterChange={(value) => replaceParams({ filter: value })}
-                />
-              </>
-            )}
-
-            <div className="lg:ml-auto lg:w-[320px]">
-              <PeriodTabs
-                value={dateScope}
-                onChange={(value) => replaceParams({ scope: value })}
+        <div className="space-y-3 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4 lg:gap-y-3 lg:space-y-0">
+          {!teamId && (
+            <>
+              <SportSelector
+                value={sport}
+                onChange={(value) => replaceParams({ sport: value })}
               />
-            </div>
+              <GamesFilterMenu
+                filter={filter}
+                onFilterChange={(value) => replaceParams({ filter: value })}
+              />
+            </>
+          )}
+
+          <div className="lg:ml-auto lg:w-[min(100%,420px)]">
+            <PeriodTabs
+              value={dateScope}
+              onChange={(value) => replaceParams({ scope: value })}
+            />
           </div>
-
-          <section aria-label="Games">
-            {gamesLoading ? (
-              <GameGrid>
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <Skeleton key={i} className="h-[188px] w-full rounded-2xl" />
-                ))}
-              </GameGrid>
-            ) : games.length === 0 ? (
-              <EmptyState filter={filter} />
-            ) : (
-              <GameGrid>
-                {games.map((game) => (
-                  <GameCard
-                    key={game.id}
-                    game={game}
-                    isWatching={watchlist.includes(game.id)}
-                    onToggleWatch={() => toggleWatch.mutate(game.id)}
-                    onClick={() => setSelectedGameId(game.id)}
-                    showLeagueBadge={showLeagueBadge}
-                  />
-                ))}
-              </GameGrid>
-            )}
-          </section>
         </div>
-      </AppShell>
 
-      <GameDetailSheet
-        game={selectedGame}
-        open={Boolean(selectedGame)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedGameId(null);
-        }}
-        isWatching={selectedGame ? watchlist.includes(selectedGame.id) : false}
-        onToggleWatch={() => {
-          if (selectedGame) toggleWatch.mutate(selectedGame.id);
-        }}
-      />
-    </>
+        <section aria-label="Games">
+          {gamesLoading ||
+          (emptyTodayFallback && gamesFetching && games.length === 0) ? (
+            <GameGrid>
+              {Array.from({ length: 8 }).map((_, i) => (
+                <Skeleton key={i} className="h-[188px] w-full rounded-2xl" />
+              ))}
+            </GameGrid>
+          ) : gamesError ? (
+            <div className="rounded-2xl bg-white/[0.04] px-6 py-12 text-center">
+              <p className="text-sm font-medium">Couldn’t load live scores</p>
+              <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
+                The scoreboard feed is unavailable right now. Check your
+                connection and try again.
+              </p>
+              <button
+                type="button"
+                onClick={() => refetchGames()}
+                className="mt-4 min-h-[44px] rounded-full bg-white/10 px-4 text-sm font-medium hover:bg-white/15"
+              >
+                Retry
+              </button>
+            </div>
+          ) : games.length === 0 ? (
+            <EmptyState filter={filter} dateScope={dateScope} />
+          ) : gamesByDay ? (
+            <div className="space-y-1">
+              {gamesByDay.map((group) => (
+                <div key={group.date}>
+                  <DateSeparator date={group.date} timezone={userTimezone} />
+                  <GameGrid>
+                    {group.games.map((game) => (
+                      <GameCard
+                        key={game.id}
+                        game={game}
+                        isWatching={watchlist.includes(game.id)}
+                        onToggleWatch={() => toggleWatch.mutate(game.id)}
+                        href={gameHref(game.id)}
+                        onClick={() => seedGameCache(queryClient, game)}
+                        showLeagueBadge={showLeagueBadge}
+                      />
+                    ))}
+                  </GameGrid>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <GameGrid>
+              {games.map((game) => (
+                <GameCard
+                  key={game.id}
+                  game={game}
+                  isWatching={watchlist.includes(game.id)}
+                  onToggleWatch={() => toggleWatch.mutate(game.id)}
+                  href={gameHref(game.id)}
+                  onClick={() => seedGameCache(queryClient, game)}
+                  showLeagueBadge={showLeagueBadge}
+                />
+              ))}
+            </GameGrid>
+          )}
+        </section>
+      </div>
+    </AppShell>
   );
 }
 
@@ -264,15 +327,27 @@ function GameGrid({ children }: { children: React.ReactNode }) {
   );
 }
 
-function EmptyState({ filter }: { filter: GamesFilter }) {
+function EmptyState({
+  filter,
+  dateScope,
+}: {
+  filter: GamesFilter;
+  dateScope: DateScope;
+}) {
   const hint =
     filter === "teams"
-      ? "No games for your teams on this day. Add more in Profile, or switch to All Games."
+      ? "No games for your teams in this window. Add more in Profile, or switch to All Games."
       : filter === "leagues"
-        ? "No games in your leagues on this day. Try All Games or another date."
+        ? "No games in your leagues in this window. Try All Games or another date."
         : filter === "watching"
-          ? "Nothing on your watchlist for this day. Star a game to follow it."
-          : "Try another day or filter.";
+          ? "Nothing on your watchlist here. Star a game to follow it."
+          : dateScope === "today"
+            ? "No NFL / NBA / CFB / CBB games on the calendar today (offseason days are often empty). Check Upcoming for the next slate."
+            : dateScope === "yesterday"
+              ? "No finals from yesterday in these leagues. Try Previous for the last week, or Upcoming for the next slate."
+              : dateScope === "previous"
+                ? "No games in the last week for these leagues. Switch to Upcoming when the season slate is loaded."
+                : "No upcoming games in this window. Try All sports or another filter.";
 
   return (
     <div className="rounded-2xl bg-white/[0.04] px-6 py-12 text-center">
@@ -280,6 +355,14 @@ function EmptyState({ filter }: { filter: GamesFilter }) {
       <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
         {hint}
       </p>
+      {filter === "all" && dateScope !== "upcoming" && (
+        <Link
+          href="/scores?scope=upcoming&sport=all&filter=all"
+          className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-white/10 px-4 text-sm font-medium hover:bg-white/15"
+        >
+          View upcoming slate
+        </Link>
+      )}
     </div>
   );
 }

@@ -952,14 +952,15 @@ export function getKeyMatchups(gameId: string): KeyMatchupRow[] {
 }
 
 export function getGameProContext(gameId: string): GameProContext | null {
-  if (!GAMES.some((g) => g.id === gameId)) return null;
+  // Always return a board — live ESPN game ids aren't in the mock slate, but
+  // markets/H2H generators already fall back to defaults when the game is missing.
   return {
     gameId,
     markets: getMarketBoard(gameId),
     playByPlay: getPlayByPlay(gameId),
     h2h: getH2HSeries(gameId),
     keyMatchups: getKeyMatchups(gameId),
-    sampleNote: "Pro game context · mock feeds",
+    sampleNote: "Pro game context · mock feeds (not live odds books)",
   };
 }
 

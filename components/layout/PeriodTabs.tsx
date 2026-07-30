@@ -3,10 +3,11 @@
 import { cn } from "@/lib/utils";
 import type { DateScope } from "@/lib/types";
 
-const PERIODS: { value: DateScope; label: string }[] = [
-  { value: "yesterday", label: "Yesterday" },
-  { value: "today", label: "Today" },
-  { value: "upcoming", label: "Upcoming" },
+const PERIODS: { value: DateScope; label: string; shortLabel: string }[] = [
+  { value: "previous", label: "Previous", shortLabel: "Prev" },
+  { value: "yesterday", label: "Yesterday", shortLabel: "Yday" },
+  { value: "today", label: "Today", shortLabel: "Today" },
+  { value: "upcoming", label: "Upcoming", shortLabel: "Up" },
 ];
 
 interface PeriodTabsProps {
@@ -17,7 +18,7 @@ interface PeriodTabsProps {
 export function PeriodTabs({ value, onChange }: PeriodTabsProps) {
   return (
     <div
-      className="flex items-center gap-1 rounded-full bg-white/5 p-1"
+      className="flex min-w-0 items-center gap-0.5 rounded-full bg-white/5 p-1 sm:gap-1"
       role="group"
       aria-label="Date range"
     >
@@ -28,15 +29,18 @@ export function PeriodTabs({ value, onChange }: PeriodTabsProps) {
             key={period.value}
             type="button"
             aria-pressed={active}
+            aria-label={period.label}
+            title={period.label}
             onClick={() => onChange(period.value)}
             className={cn(
-              "min-h-[44px] flex-1 rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
+              "min-h-[44px] min-w-0 flex-1 rounded-full px-1.5 py-1.5 text-center text-xs font-medium transition-colors sm:px-2.5 sm:text-sm",
               active
                 ? "bg-white/15 text-foreground"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
-            {period.label}
+            <span className="sm:hidden">{period.shortLabel}</span>
+            <span className="hidden sm:inline">{period.label}</span>
           </button>
         );
       })}

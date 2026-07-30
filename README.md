@@ -92,32 +92,31 @@ These were decided deliberately. Don't reverse them without a reason.
 
 ## 4. Current state — what is actually true today
 
-> ⚠️ An earlier version of this README claimed ESPN integration, a cloud user DB (then Supabase), Redis caching, and `/api/*` routes were complete. **They are not.** User data backend is **undecided**; draft SQL lives in `db/migrations/` only as history. Stale “done” claims were removed rather than half-corrected.
-
 ### Built and working
 
-- **Home feed** (`/scores`) — preference-driven landing scope, responsive grid (1 → 2 → 3 → 4 columns), fantasy strip under the nav, active bets rail
-- **Game card** — time, records, spread per side with the favourite weighted, O/U, broadcast + streaming, venue, weather, `@` home marker, win-probability bar
-- **Team page** — team-coloured header, Offense/Defense league comparison over L3/L5/L10/Season, grouped player game-averages tables, recent form, schedule, roster, splits, history
-- **Player page** — season strip, form sparkline, game log, splits, fantasy, career
-- **Search** — players and teams
-- **Bets** — tracking, P&L, add/edit
-- **App shell** — one `AppShell`, one `NAV_ITEMS` source of truth, bottom nav on mobile / top nav from `md`
+- **Home feed** (`/scores`) — ESPN live slate, date scopes (prev / yesterday / today / upcoming + auto-fallback), day separators, responsive grid, fantasy strip (mock)
+- **Game detail** (`/games/[id]`) — linkable route, live polling, ESPN boxscore + scoring PBP + pick-center markets
+- **Game card** — lines, win-prob bar (team labels + join marker), plain logos, records, broadcast/venue
+- **Team page** — ESPN profile, roster, schedule, depth chart + injuries when available
+- **Player page** — ESPN profile + game log (advanced edge/fantasy still light)
+- **Search** — live ESPN players/teams + upcoming games by name
+- **App shell** — one `AppShell` / nav source of truth
+- **Bets** — local tracking (nav parked)
 
 ### Data reality
 
-**The app runs entirely on mock data.** `lib/data/index.ts` returns `mockProvider` unconditionally. `lib/espn/client.ts` and `lib/redis/client.ts` exist but are not on the provider path. The only API route is Sentry's example. Prefs/watchlist use browser `localStorage` (`lib/data/mock/storage.ts`).
+**Hybrid live provider (default):** ESPN for scores/teams/players/search; browser `localStorage` for bets/watchlist/profile; mock for advanced analytics without a free feed.
 
-This is deliberate for now — the UI is designed against `SportsDataProvider` so a real sports-data implementation can drop in without rewriting components. **User auth and multi-device sync are not product decisions yet** — early docs mentioned Supabase; treat that as outdated, not a plan.
+Set `NEXT_PUBLIC_DATA_PROVIDER=mock` for full offline fixtures. Redis is still a no-op stub; process-local TTL cache only. **User auth / multi-device sync are still undecided** (draft SQL in `db/migrations/` is historical, not a plan).
 
 ### Not built yet
 
-- **Game detail is a modal, not a route.** It isn't linkable, the back button doesn't dismiss it, and changing a filter destroys the selection. This is the biggest structural flaw remaining.
-- Real ESPN data
-- The video feed (§2.6)
-- Team-identity breakdowns vs top-5/top-10 opponents (§2.4)
-- Games are not searchable — only players and teams
-- Only NFL, NBA, CFB, CBB. The design mocks imply MLB, NHL and soccer.
+- Advanced team O/D benchmarks & player averages (need computed game logs)
+- Real % bet / % money consensus (paid feed)
+- Team identity vs top-10 (analytics pipeline)
+- Video feed (§2.6)
+- Cloud user store, Kalshi, MLB/NHL
+- Bets nav restore / parlay builder
 
 ---
 
@@ -150,13 +149,17 @@ components/
 lib/
   data/
     provider.ts      THE SEAM. Every screen reads through SportsDataProvider.
-    mock/            The only implementation today
-  espn/              Written, not wired
+    live/            Hybrid ESPN + local user store (default)
+    mock/            Full offline fixtures (NEXT_PUBLIC_DATA_PROVIDER=mock)
+  espn/              Client, transforms, summary→detail, in-memory TTL cache
   betting/           Odds maths, consensus resolution
   utils/teamColors   Luminance-aware team colour resolution
+app/api/
+  games/             Scoreboard + single game + detail (ESPN)
+  teams/             Team directory (ESPN)
 ```
 
-**The seam that matters:** `lib/data/provider.ts`. Components never fetch directly — they go through hooks that call `getProvider()`. Swapping in real data means implementing that interface, not rewriting the UI.
+**The seam that matters:** `lib/data/provider.ts`. Components never fetch ESPN directly — they go through hooks that call `getProvider()`, which hits `/api/*` on the client so CORS and secrets stay server-side.
 
 ### Traps in this codebase
 

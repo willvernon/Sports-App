@@ -1,6 +1,7 @@
 "use client";
 
 import { memo } from "react";
+import Link from "next/link";
 import { MapPin, Star, Tv } from "lucide-react";
 import type { Game, League, Team } from "@/lib/types";
 import { formatTime } from "@/lib/utils";
@@ -19,6 +20,8 @@ interface GameCardProps {
   game: Game;
   isWatching?: boolean;
   onToggleWatch?: () => void;
+  /** Prefer href so middle-click / open-in-new-tab / share work. */
+  href?: string;
   onClick?: () => void;
   showLeagueBadge?: boolean;
 }
@@ -51,6 +54,7 @@ export const GameCard = memo(function GameCard({
   game,
   isWatching = false,
   onToggleWatch,
+  href,
   onClick,
   showLeagueBadge = true,
 }: GameCardProps) {
@@ -75,13 +79,14 @@ export const GameCard = memo(function GameCard({
   const homeWon = isFinal && (game.home_score ?? 0) > (game.away_score ?? 0);
 
   const facts = buildFacts(game);
+  const interactive = Boolean(href || onClick);
 
   return (
     <article
       className={cn(
         "group relative flex w-full flex-col rounded-2xl bg-white/[0.05] text-left",
         "transition-colors md:hover:bg-white/[0.07]",
-        onClick && "active:bg-white/[0.08]",
+        interactive && "active:bg-white/[0.08]",
         special === "championship" || special === "super_bowl"
           ? "ring-1 ring-amber-400/25"
           : special === "all_star"
@@ -91,14 +96,22 @@ export const GameCard = memo(function GameCard({
               : null
       )}
     >
-      {onClick && (
+      {href ? (
+        <Link
+          href={href}
+          className="absolute inset-0 z-0 rounded-2xl"
+          aria-label={openLabel}
+          prefetch
+          onClick={onClick}
+        />
+      ) : onClick ? (
         <button
           type="button"
           className="absolute inset-0 z-0 rounded-2xl"
           aria-label={openLabel}
           onClick={onClick}
         />
-      )}
+      ) : null}
 
       {/* Content sits above the full-bleed click target but must not swallow
           its clicks, so it opts out of pointer events; the star opts back in. */}
@@ -284,7 +297,7 @@ function TeamRow({
 
       <span className="sr-only">{homeAway === "home" ? "Home:" : "Away:"}</span>
 
-      <TeamLogo team={team} size={28} />
+      <TeamLogo team={team} size={32} />
 
       <div className="ml-1 min-w-0 flex-1">
         <div className="flex items-center gap-1.5">

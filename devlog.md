@@ -83,12 +83,11 @@ Work journal — decisions, pivots, next. Not full docs.
 - **`chore: park personal bet tracking`** — `/bets` pulled from nav (−665 lines) to keep focus on the stats UI. Betting *context* stays on cards; personal P&L tracking is deferred
 - `perf: smarter query polling, caches, and stable swipe listeners` — polling intervals, staleTime across the hooks, `useSwipe` listener churn
 
-**Plans / next:**
-- **Game detail is still a modal, not a route** — not linkable, back button doesn't dismiss, a filter change destroys the selection. Biggest structural gap
-- Team identity: perf vs top-5 / top-10 offences & defences (needs a real pipeline — rank, bucket, replay game logs)
-- Wire real ESPN through `SportsDataProvider`; everything is still `mockProvider` and the only API route is Sentry's example
-- Games aren't searchable; MLB / NHL / soccer not modelled
+**Plans / next (as of 2026-07-25; partially superseded 2026-07-29+):**
+- Team identity: perf vs top-5 / top-10 offences & defences (needs a real pipeline)
+- MLB / NHL / soccer not modelled
 - Video feed (McAfee / ESPN / Barstool, game-vs-team toggle) still unbuilt
+- ~~Game detail as route~~ / ~~ESPN live provider~~ done later (see 2026-07-29+)
 
 > **Branch note:** `claude/home-feed-desktop-redesign` has one commit past the merge (`1c475ec`, player positional ranks) that duplicates what `69e3cc1` already did on main via `metricTone`. Don't merge it — take the main implementation.
 > `claude/sports-tracking-ux-v5kv49` is an **unrelated history** — a from-scratch app built when this repo briefly appeared empty. Not part of this lineage.
@@ -139,12 +138,70 @@ Work journal — decisions, pivots, next. Not full docs.
 - Neutralized AGENTS/README/guides: user store **undecided**; mock UI needs no cloud DB
 - Temp docs bannered as outdated; early Supabase env/setup instructions retired from living guides
 
-### Session status — **parked**
-> No more work right now. Resume later from this snapshot.
+### Session status — **superseded by 2026-07-29+ ESPN work**
+> Real data provider path is now live (hybrid ESPN). User-store vendor still open.
 
-- Readiness table + critical path recorded above
-- Supabase assumption retired; do not reintroduce as required setup
-- Doc/schema cleanup committed with this session
-- Next time: pick up critical path when ready (real data provider first; user-store vendor still open)
+## *2026-07-29*
+
+### ESPN live scoreboard wired (hybrid provider)
+
+- Default `getProvider()` → `liveProvider` (ESPN scores/teams/detail + local user store)
+- API routes: `/api/games`, `/api/games/[id]`, `/api/games/[id]/detail`, `/api/teams`
+- Transforms: nested moneyline/spread/total, records, special badges, possession, indoor weather, streaming vs linear
+- Game ids namespaced `LEAGUE-eventId` (ESPN team ids collide across sports)
+- Summary → boxscore compare rows + player stat categories; historical finals rebuild from summary header
+- In-memory TTL cache (Redis still stub); upcoming uses default week slate + 3-day probe (not 14×4 hammer)
+- Scores empty-state + fetch error/retry UX; favorite mock ids migrate to ESPN ids
+
+**Verify:** CFB upcoming ~99 cards with lines; NFL final detail (BUF@JAX) 10 compare rows + player groups; cold all-league upcoming ~0.5s warm.
+
+**Next:**
+- Game detail as a real route (linkable, back-safe)
+- Team/player dashboards off ESPN when mock gaps show
+- Optional MLB/NHL; re-wire Upstash when ready
+
+---
+
+## *2026-07-29* (cont.)
+
+### Game detail is a route
+
+- `/games/[id]` page with back → scores (history-aware), watch star, live poll via `useGame` + `useGameDetails`
+- Shared `GameDetailView` (sheet wrapper kept for optional use)
+- Scores cards use real `href` (middle-click / share / prefetch)
+- Nav keeps Scores lit on `/games/*`
+- Empty today slate links to upcoming; pro context no longer hard-requires mock game ids
+
+**Next:** ESPN team/player dashboards; real odds books; Upstash
+
+---
+
+## *2026-07-29* (feature build-out)
+
+### Teams + game pro from ESPN
+
+- `/api/teams/[id]` profile (record, standing, form from schedule)
+- `/api/teams/[id]/roster` full roster; `/api/teams/[id]/schedule` season performances with game links
+- `/api/games/[id]/pro` — pick-center markets, scoring PBP, predictor matchups
+- Live provider wired; team page schedule uses ESPN season slate + links to `/games/[id]`
+
+**Smoke:** Chiefs roster 91, schedule 17; BUF@JAX pro 9 scoring plays, spread −1.5
+
+**Next:** player pages from ESPN; depth/injuries; hide empty mock panels on live teams
+
+---
+
+## *2026-07-30*
+
+### Backlog execution wave
+
+- ESPN players: `/api/players/[id]` + performances (common v3 athlete + gamelog)
+- Live search: `/api/search` players/teams/games; search UI tab for games
+- Team pro: depth chart + roster injuries via `/api/teams/[id]/pro`
+- README current-state refresh
+
+**Smoke:** Mahomes profile + game log; search Mahomes; TCU games; Chiefs depth/injuries
+
+**Next:** O/D benchmarks, Supabase user store, Redis, MLB
 
 ---

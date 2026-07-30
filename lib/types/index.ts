@@ -242,7 +242,13 @@ export interface Profile {
   updated_at: string;
 }
 
-export type DateScope = "yesterday" | "today" | "upcoming";
+/**
+ * Scoreboard time windows:
+ * - previous: last 7 calendar days before yesterday (catch-up slate)
+ * - yesterday / today: single local day
+ * - upcoming: after today (season slate)
+ */
+export type DateScope = "previous" | "yesterday" | "today" | "upcoming";
 /** `leagues` restricts to `Profile.preferred_leagues`. */
 export type GamesFilter = "all" | "teams" | "leagues" | "watching";
 
@@ -305,11 +311,13 @@ export interface PlayerPerformance {
   fantasyPoints?: number;
 }
 
-export type SearchType = "players" | "teams" | "all";
+export type SearchType = "players" | "teams" | "games" | "all";
 
 export interface SearchResult {
   players: PlayerProfile[];
   teams: Team[];
+  /** Optional — live search may attach upcoming/recent games by name. */
+  games?: Game[];
 }
 
 /** Season chip for player/team dashboards */
@@ -909,6 +917,7 @@ export interface ESPNGame {
     attendance?: number;
     venue?: {
       fullName: string;
+      indoor?: boolean;
       address: {
         city: string;
         state?: string;
@@ -917,6 +926,10 @@ export interface ESPNGame {
     broadcasts?: Array<{
       names: string[];
     }>;
+    geoBroadcasts?: Array<{
+      media?: { shortName?: string };
+    }>;
+    weather?: Record<string, unknown>;
     status: {
       type: {
         id: string;
@@ -940,6 +953,14 @@ export interface ESPNGame {
         alternateColor?: string;
       };
       score: string;
+      /** Current scoreboard shape */
+      records?: Array<{
+        name?: string;
+        abbreviation?: string;
+        type?: string;
+        summary: string;
+      }>;
+      /** Legacy shape */
       record?: Array<{
         summary: string;
       }>;
@@ -949,16 +970,29 @@ export interface ESPNGame {
       downDistanceText?: string;
       down?: number;
       distance?: number;
+      yardLine?: number;
     };
     odds?: Array<{
       details: string;
-      overUnder: number;
-      spread: number;
+      overUnder?: number;
+      spread?: number;
       homeTeamOdds?: {
-        moneyLine: number;
+        moneyLine?: number;
+        favorite?: boolean;
       };
       awayTeamOdds?: {
-        moneyLine: number;
+        moneyLine?: number;
+        favorite?: boolean;
+      };
+      moneyline?: {
+        home?: { close?: { odds?: string } };
+        away?: { close?: { odds?: string } };
+      };
+      pointSpread?: {
+        home?: { close?: { line?: string; odds?: string } };
+      };
+      total?: {
+        over?: { close?: { line?: string; odds?: string } };
       };
     }>;
   }>;

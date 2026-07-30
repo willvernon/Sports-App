@@ -9,6 +9,7 @@ export function useToggleWatch() {
     mutationFn: (gameId: string) => getProvider().toggleWatch(gameId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["games"] });
+      qc.invalidateQueries({ queryKey: ["watchlist"] });
     },
   });
 }

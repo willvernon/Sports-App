@@ -67,11 +67,42 @@ export default function TeamPage() {
   const { data: upcomingData } = useGames("all", "upcoming", "all", id);
   const { data: todayData } = useGames("all", "today", "all", id);
 
+  /** Prefer full ESPN season schedule; fall back to slate filter when thin. */
   const scheduleGames = useMemo(() => {
+    if (performances.length > 0) {
+      return performances.map((p) => ({
+        kind: "perf" as const,
+        id: p.gameId ?? p.id,
+        gameId: p.gameId,
+        date: p.date,
+        opponentAbbr: p.opponentAbbr,
+        homeAway: p.homeAway,
+        teamScore: p.teamScore,
+        oppScore: p.oppScore,
+        status: String(p.stats.status ?? (p.won ? "final" : "scheduled")),
+        primaryLine: p.primaryLine,
+      }));
+    }
     const today = todayData?.games ?? [];
     const upcoming = upcomingData?.games ?? [];
-    return [...today, ...upcoming];
-  }, [todayData, upcomingData]);
+    return [...today, ...upcoming].map((g) => {
+      const isHome = g.home_team_id === id;
+      const opp = isHome ? g.away_team : g.home_team;
+      return {
+        kind: "game" as const,
+        id: g.id,
+        gameId: g.id,
+        date: g.scheduled_date,
+        opponentAbbr: opp?.abbreviation ?? "OPP",
+        homeAway: (isHome ? "home" : "away") as "home" | "away",
+        teamScore: isHome ? g.home_score ?? 0 : g.away_score ?? 0,
+        oppScore: isHome ? g.away_score ?? 0 : g.home_score ?? 0,
+        status: g.status,
+        primaryLine: g.broadcast ?? g.status,
+        logo: opp?.logo_url,
+      };
+    });
+  }, [performances, todayData, upcomingData, id]);
 
   /*
    * Record and streak only.
@@ -188,13 +219,16 @@ export default function TeamPage() {
             <StatStrip metrics={overviewMetrics} />
 
             {/*
-              Offence and defence lead the page. "How do they actually play"
-              is the question a team page exists to answer.
+              Offence/defence benchmarks and player averages are analytics
+              layers. Live ESPN teams often have no mock analogue — hide the
+              shells rather than inventing numbers.
             */}
-            <LeagueBenchmarkPanel
-              splits={benchmarks}
-              isLoading={benchmarksLoading}
-            />
+            {(benchmarksLoading || benchmarks.length > 0) && (
+              <LeagueBenchmarkPanel
+                splits={benchmarks}
+                isLoading={benchmarksLoading}
+              />
+            )}
 
             {pro?.advanced && pro.advanced.length > 0 && (
               <section aria-label="Advanced team metrics">
@@ -227,15 +261,17 @@ export default function TeamPage() {
               </section>
             )}
 
-            <section aria-label="Player averages">
-              <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">
-                Player game averages
-              </h2>
-              <PlayerAveragesTable
-                groups={playerAverages}
-                isLoading={playerAveragesLoading}
-              />
-            </section>
+            {(playerAveragesLoading || playerAverages.length > 0) && (
+              <section aria-label="Player averages">
+                <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">
+                  Player game averages
+                </h2>
+                <PlayerAveragesTable
+                  groups={playerAverages}
+                  isLoading={playerAveragesLoading}
+                />
+              </section>
+            )}
 
             {/* Tabs are a small-screen affordance only; see AdaptiveSection. */}
             <div className="xl:hidden">
@@ -263,45 +299,53 @@ export default function TeamPage() {
               <div className="space-y-2">
                 {scheduleGames.length === 0 ? (
                   <div className="rounded-2xl bg-white/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
-                    No upcoming games in mock schedule.
+                    No schedule available for this team yet.
                   </div>
                 ) : (
                   scheduleGames.map((g) => {
-                    const isHome = g.home_team_id === id;
-                    const opp = isHome ? g.away_team : g.home_team;
-                    return (
-                      <div
-                        key={g.id}
-                        className="flex items-center gap-3 rounded-2xl bg-white/[0.05] px-4 py-3"
-                      >
-                        {opp?.logo_url && (
-                          <Image
-                            src={opp.logo_url}
-                            alt=""
-                            width={32}
-                            height={32}
-                            className="h-8 w-8 object-contain"
-                            unoptimized
-                          />
-                        )}
+                    const isHome = g.homeAway === "home";
+                    const body = (
+                      <>
+                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold">
+                          {g.opponentAbbr.slice(0, 3)}
+                        </div>
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-semibold">
-                            {isHome ? "vs" : "@"} {opp?.abbreviation}
+                            {isHome ? "vs" : "@"} {g.opponentAbbr}
+                            {(g.status === "final" || g.status === "live") && (
+                              <span className="ml-2 tabular-nums text-muted-foreground">
+                                {g.teamScore}-{g.oppScore}
+                              </span>
+                            )}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {new Date(g.scheduled_date).toLocaleString([], {
+                            {new Date(g.date).toLocaleString([], {
                               weekday: "short",
                               month: "short",
                               day: "numeric",
                               hour: "numeric",
                               minute: "2-digit",
                             })}
-                            {g.broadcast ? ` · ${g.broadcast}` : ""}
                           </div>
                         </div>
                         <span className="text-xs font-medium uppercase text-muted-foreground">
                           {g.status}
                         </span>
+                      </>
+                    );
+                    const className =
+                      "flex min-h-[52px] items-center gap-3 rounded-2xl bg-white/[0.05] px-4 py-3 transition-colors hover:bg-white/[0.07]";
+                    return g.gameId ? (
+                      <Link
+                        key={g.id}
+                        href={`/games/${encodeURIComponent(g.gameId)}`}
+                        className={className}
+                      >
+                        {body}
+                      </Link>
+                    ) : (
+                      <div key={g.id} className={className}>
+                        {body}
                       </div>
                     );
                   })

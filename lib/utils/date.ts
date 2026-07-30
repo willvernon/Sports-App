@@ -139,6 +139,50 @@ export function daysDifference(date1: string, date2: string): number {
 }
 
 /**
+ * Calendar day (YYYY-MM-DD) for an instant in a given timezone.
+ * Avoids UTC split bugs (8pm ET game landing on the next UTC date).
+ */
+export function localDayKey(iso: string, timezone?: string): string {
+  try {
+    const d = new Date(iso);
+    if (!Number.isFinite(d.getTime())) return iso.slice(0, 10);
+    const formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone || undefined,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    const parts = formatter.formatToParts(d);
+    const y = parts.find((p) => p.type === "year")?.value;
+    const m = parts.find((p) => p.type === "month")?.value;
+    const day = parts.find((p) => p.type === "day")?.value;
+    if (y && m && day) return `${y}-${m}-${day}`;
+  } catch {
+    // fall through
+  }
+  return iso.slice(0, 10);
+}
+
+/** Group games under local calendar days, preserving sort order within each day. */
+export function groupGamesByLocalDay<T extends { scheduled_date: string }>(
+  games: T[],
+  timezone?: string
+): Array<{ date: string; games: T[] }> {
+  const map = new Map<string, T[]>();
+  for (const game of games) {
+    const key = localDayKey(game.scheduled_date, timezone);
+    const list = map.get(key);
+    if (list) list.push(game);
+    else map.set(key, [game]);
+  }
+  // Map insertion follows first-seen order; games should already be time-sorted.
+  return Array.from(map.entries()).map(([date, dayGames]) => ({
+    date,
+    games: dayGames,
+  }));
+}
+
+/**
  * Common timezone options for the US
  */
 export const US_TIMEZONES = [

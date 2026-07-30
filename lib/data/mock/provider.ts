@@ -62,12 +62,22 @@ function matchesScope(game: Game, scope: DateScope): boolean {
   const today = startOfDay(new Date());
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
+  const previousStart = new Date(today);
+  previousStart.setDate(previousStart.getDate() - 8);
+  const previousEnd = new Date(today);
+  previousEnd.setDate(previousEnd.getDate() - 2);
 
   if (scope === "yesterday") {
     return gameDay.getTime() === yesterday.getTime();
   }
   if (scope === "today") {
     return gameDay.getTime() === today.getTime();
+  }
+  if (scope === "previous") {
+    return (
+      gameDay.getTime() >= previousStart.getTime() &&
+      gameDay.getTime() <= previousEnd.getTime()
+    );
   }
   // upcoming: tomorrow and beyond
   return gameDay.getTime() > today.getTime();
@@ -235,9 +245,27 @@ export const mockProvider: SportsDataProvider = {
   async search({ q, type = "all" }) {
     const wantPlayers = type === "all" || type === "players";
     const wantTeams = type === "all" || type === "teams";
+    const wantGames = type === "all" || type === "games";
+    const ql = q.trim().toLowerCase();
+    const games = wantGames
+      ? GAMES.filter((g) => {
+          if (!ql) return false;
+          const hay = [
+            g.home_team?.name,
+            g.away_team?.name,
+            g.home_team?.abbreviation,
+            g.away_team?.abbreviation,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          return hay.includes(ql);
+        }).slice(0, 15)
+      : [];
     return {
       players: wantPlayers ? searchPlayers(q) : [],
       teams: wantTeams ? searchTeamsFromList(MOCK_TEAMS, q) : [],
+      games,
     };
   },
 

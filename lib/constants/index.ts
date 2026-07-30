@@ -40,7 +40,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: "scores",
     // Team and player pages are reached from the scores feed, so the Scores
     // item stays lit rather than leaving the user with no active nav item.
-    ownedPrefixes: ["/teams", "/players"],
+    ownedPrefixes: ["/teams", "/players", "/games"],
     showInBottomNav: true,
   },
   { href: "/search", label: "Search", icon: "search", showInBottomNav: true },

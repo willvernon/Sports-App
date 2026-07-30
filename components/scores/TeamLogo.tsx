@@ -7,17 +7,12 @@ import { cn } from "@/lib/utils";
 import { teamCssColor, teamCssColorAlpha } from "@/lib/utils/teamColors";
 
 /**
- * Team crest with a real fallback.
- *
- * Logos are hotlinked from ESPN's CDN, which fails more often than you'd think
- * — offline, ad blockers, corporate proxies, or the CDN itself. A broken-image
- * glyph in every card is a worse failure than no logo at all, so a failed load
- * degrades to the team's initials on its own colour, which still identifies the
- * team and keeps the row height stable.
+ * Team crest — no plate. Slightly larger default so marks stay readable on
+ * the dark card without a uniform disc behind them.
  */
 export function TeamLogo({
   team,
-  size = 28,
+  size = 32,
   className,
 }: {
   team?: Team;
@@ -39,8 +34,16 @@ export function TeamLogo({
         style={{
           width: size,
           height: size,
-          background: teamCssColorAlpha(0.16, team?.color, team?.alternate_color),
-          color: teamCssColor(team?.color, team?.alternate_color, "rgba(255,255,255,0.55)"),
+          background: teamCssColorAlpha(
+            0.16,
+            team?.color,
+            team?.alternate_color
+          ),
+          color: teamCssColor(
+            team?.color,
+            team?.alternate_color,
+            "rgba(255,255,255,0.55)"
+          ),
           fontSize: Math.max(9, size * 0.34),
           letterSpacing: "-0.02em",
         }}
