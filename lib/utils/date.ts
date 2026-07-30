@@ -59,13 +59,22 @@ export function formatDateLabel(dateStr: string, timezone?: string): string {
     return "Yesterday";
   }
 
-  // For other dates, format as "Mon, Jan 6"
-  const date = new Date(dateStr + "T00:00:00");
-  const dayOfWeek = date.toLocaleDateString("en-US", { weekday: "short" });
-  const month = date.toLocaleDateString("en-US", { month: "short" });
-  const day = date.getDate();
-
-  return `${dayOfWeek}, ${month} ${day}`;
+  // Format calendar day in the same timezone used for "today" labels.
+  // Parse as noon UTC so the civil date never slips when converted to TZ.
+  const date = new Date(`${dateStr}T12:00:00Z`);
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone || undefined,
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    }).format(date);
+  } catch {
+    const dayOfWeek = date.toLocaleDateString("en-US", { weekday: "short" });
+    const month = date.toLocaleDateString("en-US", { month: "short" });
+    const day = date.getUTCDate();
+    return `${dayOfWeek}, ${month} ${day}`;
+  }
 }
 
 /**

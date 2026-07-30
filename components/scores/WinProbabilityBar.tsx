@@ -55,7 +55,7 @@ export function WinProbabilityBar({
 
   return (
     <div className={cn("space-y-1.5", className)}>
-      <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
+      <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
         <span className="flex min-w-0 items-center gap-1.5 font-semibold text-foreground/85">
           <span
             aria-hidden
@@ -66,7 +66,7 @@ export function WinProbabilityBar({
           <span className="text-foreground/70">{Math.round(away)}%</span>
         </span>
 
-        <span className="shrink-0 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+        <span className="shrink-0 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
           {label}
         </span>
 

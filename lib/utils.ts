@@ -37,16 +37,23 @@ export function formatDate(date: Date | string): string {
   }).format(d);
 }
 
-export function formatTime(date: Date | string): string {
+export function formatTime(
+  date: Date | string,
+  timezone?: string
+): string {
   const d = typeof date === "string" ? new Date(date) : date;
   return new Intl.DateTimeFormat("en-US", {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
+    ...(timezone ? { timeZone: timezone } : {}),
   }).format(d);
 }
 
-export function formatDateTime(date: Date | string): string {
+export function formatDateTime(
+  date: Date | string,
+  timezone?: string
+): string {
   const d = typeof date === "string" ? new Date(date) : date;
   return new Intl.DateTimeFormat("en-US", {
     weekday: "short",
@@ -55,5 +62,6 @@ export function formatDateTime(date: Date | string): string {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
+    ...(timezone ? { timeZone: timezone } : {}),
   }).format(d);
 }

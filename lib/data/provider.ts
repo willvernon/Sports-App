@@ -36,6 +36,8 @@ export interface GetGamesParams {
   filter?: GamesFilter;
   /** When set, return games involving this team id */
   teamId?: string;
+  /** IANA timezone for day boundaries (profile or device). */
+  timezone?: string;
 }
 
 export interface CreateBetInput {

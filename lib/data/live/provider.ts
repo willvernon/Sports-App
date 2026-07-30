@@ -78,10 +78,15 @@ function apiBase(): string {
   return "http://localhost:3000";
 }
 
-async function apiGet<T>(path: string): Promise<T> {
+async function apiGet<T>(
+  path: string,
+  init?: { cache?: RequestCache }
+): Promise<T> {
   const url = `${apiBase()}${path}`;
+  // Prefer the route's Cache-Control (CDN) for scoreboard GETs; still no-store
+  // by default for detail/user-sensitive paths when callers opt in.
   const res = await fetch(url, {
-    cache: "no-store",
+    cache: init?.cache ?? "default",
     headers: { Accept: "application/json" },
   });
   if (!res.ok) {
@@ -142,12 +147,13 @@ function gamesQuery(params: {
   league?: League | "all";
   dateScope: DateScope;
   teamId?: string;
+  timezone?: string;
 }): string {
   const qs = new URLSearchParams();
   qs.set("league", params.league ?? "all");
   qs.set("dateScope", params.dateScope);
   if (params.teamId) qs.set("teamId", params.teamId);
-  const tz = clientTimezone();
+  const tz = params.timezone || clientTimezone();
   if (tz) qs.set("timezone", tz);
   return qs.toString();
 }
@@ -163,6 +169,7 @@ export const liveProvider: SportsDataProvider = {
           league: params.teamId ? "all" : params.league ?? "all",
           dateScope: params.dateScope,
           teamId: params.teamId,
+          timezone: params.timezone,
         })}`
       ),
     ]);

@@ -46,10 +46,6 @@ function leaguesFor(league?: League | "all"): League[] {
   return [league];
 }
 
-function startOfLocalDay(dateStr: string): Date {
-  return new Date(`${dateStr}T00:00:00`);
-}
-
 /**
  * Dates to request from ESPN for a given scope.
  * - previous: today-8 … today-2 (7 days before yesterday)
@@ -94,25 +90,19 @@ function filterByScope(
   const yesterday = addDays(today, -1);
   const previousStart = addDays(today, -8);
   const previousEnd = addDays(today, -2); // inclusive window with yesterday excluded
-  const todayStart = startOfLocalDay(today).getTime();
 
-  return games
-    .filter((g) => {
-      const day = localDayKey(g.scheduled_date, timezone);
-      if (dateScope === "today") return day === today;
-      if (dateScope === "yesterday") return day === yesterday;
-      if (dateScope === "previous") {
-        return day >= previousStart && day <= previousEnd;
-      }
-      // upcoming: strictly after today in local calendar sense
-      return day > today;
-    })
-    .filter((g) => {
-      if (dateScope === "upcoming") {
-        return new Date(g.scheduled_date).getTime() >= todayStart;
-      }
-      return true;
-    });
+  // Calendar-day filter only — avoids parsing "YYYY-MM-DDT00:00:00" in the
+  // server's local TZ (UTC on Vercel), which skews upcoming boundaries.
+  return games.filter((g) => {
+    const day = localDayKey(g.scheduled_date, timezone);
+    if (dateScope === "today") return day === today;
+    if (dateScope === "yesterday") return day === yesterday;
+    if (dateScope === "previous") {
+      return day >= previousStart && day <= previousEnd;
+    }
+    // upcoming: strictly after today in the user's calendar
+    return day > today;
+  });
 }
 
 function dedupeGames(games: Game[]): Game[] {

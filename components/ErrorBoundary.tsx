@@ -26,8 +26,17 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    // Keep console for local dev; production error reporting is via Sentry
+    // global handlers when the SDK is configured.
     console.error("Error caught by boundary:", error, errorInfo);
   }
+
+  private handleReload = () => {
+    this.setState({ hasError: false, error: null });
+    if (typeof window !== "undefined") {
+      window.location.reload();
+    }
+  };
 
   render() {
     if (this.state.hasError) {
@@ -43,7 +52,8 @@ export class ErrorBoundary extends React.Component<
               Reload the page to try again.
             </p>
             <button
-              onClick={() => window.location.reload()}
+              type="button"
+              onClick={this.handleReload}
               className="min-h-[44px] rounded-lg bg-primary px-6 py-3 text-primary-foreground"
             >
               Reload Page
