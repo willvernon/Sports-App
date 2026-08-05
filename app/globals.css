@@ -2,6 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Store-layout design tokens (zones, heat, type, motion) */
+@import "../styles/themes.css";
+
 @layer base {
   :root {
     --background: 0 0% 100%;

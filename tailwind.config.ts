@@ -6,6 +6,7 @@ const config: Config = {
     "./pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
+    "./tokens/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
     container: {
@@ -26,6 +27,9 @@ const config: Config = {
         sm: "390px",
         md: "768px",
         lg: "1024px",
+        // Store-layout breakpoints (master plan §6)
+        tablet: "768px",
+        desktop: "1280px",
       },
       colors: {
         border: "hsl(var(--border))",
@@ -64,15 +68,55 @@ const config: Config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        // Zone colors — permanent category ownership
+        zone: {
+          overview: "var(--zone-overview)",
+          form: "var(--zone-form)",
+          splits: "var(--zone-splits)",
+          gamelog: "var(--zone-gamelog)",
+          advanced: "var(--zone-advanced)",
+          props: "var(--zone-props)",
+          history: "var(--zone-history)",
+          roster: "var(--zone-roster)",
+          schedule: "var(--zone-schedule)",
+          betting: "var(--zone-betting)",
+          matchup: "var(--zone-matchup)",
+          teamform: "var(--zone-teamform)",
+          spotlight: "var(--zone-spotlight)",
+        },
+        heat: {
+          positive: "var(--heat-positive)",
+          negative: "var(--heat-negative)",
+        },
       },
       spacing: {
         "safe-top": "env(safe-area-inset-top)",
         "safe-bottom": "env(safe-area-inset-bottom)",
+        // Design scale: 4 / 8 / 12 / 16 / 24 / 32 / 48
+        1: "4px",
+        2: "8px",
+        3: "12px",
+        4: "16px",
+        5: "24px",
+        6: "32px",
+        7: "48px",
+        "section": "var(--section-gap)",
       },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+        tile: "var(--radius-tile)",
+        card: "var(--radius-card)",
+        pill: "var(--radius-pill)",
+      },
+      fontSize: {
+        "stat-hero": ["var(--text-stat-hero)", { lineHeight: "1.1", fontWeight: "700" }],
+        "stat-tile": ["var(--text-stat-tile)", { lineHeight: "1.15", fontWeight: "700" }],
+        "stat-table": ["var(--text-stat-table)", { lineHeight: "1.3", fontWeight: "600" }],
+        label: ["var(--text-label)", { lineHeight: "1.3", fontWeight: "600", letterSpacing: "0.06em" }],
+        section: ["var(--text-section)", { lineHeight: "1.3", fontWeight: "700", letterSpacing: "0.08em" }],
+        delta: ["var(--text-delta)", { lineHeight: "1.3", fontWeight: "600" }],
       },
       keyframes: {
         "accordion-down": {
@@ -91,12 +135,22 @@ const config: Config = {
           "0%": { opacity: "0" },
           "100%": { opacity: "1" },
         },
+        "section-reveal": {
+          "0%": { opacity: "0", transform: "translateY(12px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
         "slide-up": "slideUp 0.3s ease-out",
         "fade-in": "fadeIn 0.2s ease-in",
+        "section-reveal": "section-reveal 250ms ease-out both",
+      },
+      transitionDuration: {
+        tile: "120ms",
+        directory: "200ms",
+        section: "250ms",
       },
     },
   },
