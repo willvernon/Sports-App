@@ -147,6 +147,70 @@ export async function getFeed(
   return envelope(events, anyFixture ? "fixture" : "live", anyFixture ? reason : undefined);
 }
 
+function startOfLocalDay(date: Date): number {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
+/**
+ * Day offsets needed to surface one-time Watching entries across the calendar.
+ * Clamped to the same ±14 window DaySwitcher uses.
+ */
+export function dayOffsetsForWatching(
+  watching: { startsAt: string }[],
+  now = new Date(),
+): number[] {
+  const today = startOfLocalDay(now);
+  const offsets = new Set<number>([0]);
+
+  for (const entry of watching) {
+    const tip = new Date(entry.startsAt);
+    if (Number.isNaN(tip.getTime())) continue;
+    const offset = Math.round((startOfLocalDay(tip) - today) / 86_400_000);
+    if (offset >= -14 && offset <= 14) offsets.add(offset);
+  }
+
+  return [...offsets].sort((a, b) => a - b);
+}
+
+/**
+ * Merged slate across several day offsets — used by the Watching view so a
+ * starred Sunday game still shows when you open Watching on Monday.
+ */
+export async function getFeedWindow(
+  leagues: LeagueId[],
+  offsets: number[],
+): Promise<DataEnvelope<SportEvent[]>> {
+  const unique = [...new Set(offsets)].filter((offset) => offset >= -14 && offset <= 14);
+  if (!leagues.length || !unique.length) return envelope([], "live");
+
+  const results = await Promise.all(unique.map((offset) => getFeed(leagues, offset)));
+  const byId = new Map<string, SportEvent>();
+
+  for (const result of results) {
+    for (const event of result.data) {
+      const key = `${event.league}:${event.id}`;
+      const previous = byId.get(key);
+      if (!previous) {
+        byId.set(key, event);
+        continue;
+      }
+      // Prefer the richer / more live snapshot when the same game appears twice.
+      const rank = (state: SportEvent["status"]["state"]) =>
+        state === "live" ? 3 : state === "final" ? 2 : state === "pre" ? 1 : 0;
+      if (rank(event.status.state) >= rank(previous.status.state)) byId.set(key, event);
+    }
+  }
+
+  const anyFixture = results.some((result) => result.source === "fixture");
+  const reason = results.find((result) => result.degradedReason)?.degradedReason;
+
+  return envelope(
+    Array.from(byId.values()),
+    anyFixture ? "fixture" : "live",
+    anyFixture ? reason : undefined,
+  );
+}
+
 /* -------------------------------------------------------------------------- */
 /* Game detail                                                                */
 /* -------------------------------------------------------------------------- */

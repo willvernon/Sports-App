@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { BackHeader } from "@/components/BackHeader";
 import { GameDetailClient } from "@/components/GameDetailClient";
 import { SourceNotice } from "@/components/ui";
+import { WatchGameButton } from "@/components/WatchGameButton";
 import { getGameDetail } from "@/lib/espn";
 import { isLeagueId } from "@/lib/leagues";
 import { getOddsFor } from "@/lib/odds";
@@ -40,7 +41,7 @@ export default async function GamePage({ params }: PageProps) {
 
   return (
     <main>
-      <BackHeader title={title} />
+      <BackHeader title={title} action={<WatchGameButton event={event} />} />
       <SourceNotice source={detail.source} reason={detail.degradedReason} />
       <GameDetailClient detail={detail.data} odds={oddsMap.get(event.id)} videos={videos} />
     </main>

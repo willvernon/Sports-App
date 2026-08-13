@@ -379,9 +379,25 @@ export interface FavoriteTeam {
   logo?: string;
 }
 
+/**
+ * One-time game watch — keep a matchup on your radar without following either
+ * team. Dropped automatically once the game is stale (see watchlist prune).
+ */
+export interface WatchedGame {
+  league: LeagueId;
+  eventId: string;
+  /** ISO kickoff — used for prune and cross-day grouping. */
+  startsAt: string;
+  shortName: string;
+  /** Snapshot of status.state when last seen; prune uses live slate when available. */
+  state?: EventState;
+}
+
 export interface Preferences {
   leagues: LeagueId[];
   teams: FavoriteTeam[];
+  /** Games starred for one-time tracking (not lasting team follows). */
+  watching: WatchedGame[];
   /** Show betting lines inline on feed cards. */
   showOdds: boolean;
   /** Collapse finished games to the bottom of the feed. */

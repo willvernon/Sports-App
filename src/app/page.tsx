@@ -4,35 +4,42 @@ import { DaySwitcher } from "@/components/DaySwitcher";
 import { FeedClient } from "@/components/FeedClient";
 import { SlidersIcon } from "@/components/icons";
 import { Skeleton, SourceNotice } from "@/components/ui";
-import { getFeed, getFeedNews } from "@/lib/espn";
+import { dayOffsetsForWatching, getFeed, getFeedNews, getFeedWindow } from "@/lib/espn";
 import { getOddsFor } from "@/lib/odds";
 import { readPreferences } from "@/lib/prefs.server";
 import type { OddsLine } from "@/lib/types";
+import { pruneWatchlist } from "@/lib/watchlist";
 
 export const dynamic = "force-dynamic";
 
 interface PageProps {
-  searchParams: Promise<{ day?: string }>;
+  searchParams: Promise<{ day?: string; view?: string }>;
 }
 
 export default async function AllPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const dayOffset = clampDay(Number(params.day ?? 0));
+  const view = params.view === "watching" ? "watching" : "all";
+  const watchingMode = view === "watching";
 
   return (
     <main>
       <header className="flex items-center justify-between gap-2 px-4 pb-1 pt-3">
         <div className="min-w-0">
           <h1 className="text-[26px] font-bold leading-none tracking-tight text-[var(--color-text)]">
-            All
+            {watchingMode ? "Watching" : "All"}
           </h1>
           <p className="mt-1 truncate text-[12px] text-[var(--color-faint)]">
-            Everything you follow
+            {watchingMode
+              ? "One-time games you starred — they drop off after tip"
+              : "Everything you follow"}
           </p>
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          <DaySwitcher basePath="/" dayOffset={dayOffset} />
+          {!watchingMode ? (
+            <DaySwitcher basePath="/" dayOffset={dayOffset} />
+          ) : null}
           <Link
             href="/me"
             aria-label="Preferences"
@@ -43,20 +50,35 @@ export default async function AllPage({ searchParams }: PageProps) {
         </div>
       </header>
 
-      <Suspense key={dayOffset} fallback={<FeedSkeleton />}>
-        <FeedContent dayOffset={dayOffset} />
+      <Suspense key={watchingMode ? "watching" : dayOffset} fallback={<FeedSkeleton />}>
+        <FeedContent dayOffset={dayOffset} view={view} />
       </Suspense>
     </main>
   );
 }
 
-async function FeedContent({ dayOffset }: { dayOffset: number }) {
+async function FeedContent({
+  dayOffset,
+  view,
+}: {
+  dayOffset: number;
+  view: "all" | "watching";
+}) {
   const prefs = await readPreferences();
+  const watching = pruneWatchlist(prefs.watching);
+
+  // Watching can include a game from a league the user doesn't follow — still
+  // fetch that league so the star doesn't point at a missing card.
+  const watchLeagues = [
+    ...new Set([...prefs.leagues, ...watching.map((entry) => entry.league)]),
+  ];
 
   // Games and headlines are independent — fetch them together, and don't let a
   // slow news endpoint hold up the slate.
   const [feed, news] = await Promise.all([
-    getFeed(prefs.leagues, dayOffset),
+    view === "watching"
+      ? getFeedWindow(watchLeagues, dayOffsetsForWatching(watching))
+      : getFeed(prefs.leagues, dayOffset),
     getFeedNews(prefs.leagues).catch(() => ({
       data: [],
       source: "live" as const,
@@ -72,7 +94,8 @@ async function FeedContent({ dayOffset }: { dayOffset: number }) {
       <FeedClient
         events={feed.data}
         odds={Object.fromEntries(oddsMap)}
-        news={news.data.slice(0, 10)}
+        news={view === "watching" ? [] : news.data.slice(0, 10)}
+        view={view}
       />
     </>
   );

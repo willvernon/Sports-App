@@ -5,13 +5,16 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   useTransition,
   type ReactNode,
 } from "react";
 import { PREFS_COOKIE, serializePreferences } from "@/lib/prefs";
-import type { FavoriteTeam, LeagueId, Preferences } from "@/lib/types";
+import type { FavoriteTeam, LeagueId, Preferences, SportEvent, WatchedGame } from "@/lib/types";
+import { pruneWatchlist, syncWatchlistSnapshots, watchKey } from "@/lib/watchlist";
 
 interface PreferencesContextValue {
   prefs: Preferences;
@@ -21,6 +24,10 @@ interface PreferencesContextValue {
   setLeagues: (leagues: LeagueId[]) => void;
   toggleTeam: (team: FavoriteTeam) => void;
   isFavoriteTeam: (league: LeagueId, teamId: string) => boolean;
+  toggleWatch: (game: WatchedGame) => void;
+  isWatching: (league: LeagueId, eventId: string) => boolean;
+  /** Merge live slate status into watching entries and drop stale finals. */
+  reconcileWatching: (games: SportEvent[]) => void;
   setShowOdds: (value: boolean) => void;
   setFinalsLast: (value: boolean) => void;
 }
@@ -42,6 +49,8 @@ export function PreferencesProvider({
   const [prefs, setPrefs] = useState(initial);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
 
   /**
    * Every change writes the cookie then asks the server to re-render. The local
@@ -55,6 +64,15 @@ export function PreferencesProvider({
     },
     [router],
   );
+
+  // Drop stale finals on mount (cookie may have aged while the app was closed).
+  useEffect(() => {
+    const pruned = pruneWatchlist(initial.watching);
+    if (pruned === initial.watching) return;
+    const next = { ...initial, watching: pruned };
+    setPrefs(next);
+    persist(next);
+  }, [initial]);
 
   const value = useMemo<PreferencesContextValue>(
     () => ({
@@ -89,6 +107,31 @@ export function PreferencesProvider({
 
       isFavoriteTeam: (league, teamId) =>
         prefs.teams.some((t) => t.league === league && t.teamId === teamId),
+
+      toggleWatch: (game) => {
+        const key = watchKey(game.league, game.eventId);
+        const exists = prefs.watching.some(
+          (entry) => watchKey(entry.league, entry.eventId) === key,
+        );
+        commit({
+          ...prefs,
+          watching: exists
+            ? prefs.watching.filter((entry) => watchKey(entry.league, entry.eventId) !== key)
+            : [...prefs.watching, game],
+        });
+      },
+
+      isWatching: (league, eventId) =>
+        prefs.watching.some((entry) => entry.league === league && entry.eventId === eventId),
+
+      reconcileWatching: (games) => {
+        const current = prefsRef.current;
+        if (!current.watching.length) return;
+        const synced = syncWatchlistSnapshots(current.watching, games);
+        const pruned = pruneWatchlist(synced, games);
+        if (pruned === current.watching) return;
+        commit({ ...current, watching: pruned });
+      },
 
       setShowOdds: (showOdds) => commit({ ...prefs, showOdds }),
       setFinalsLast: (finalsLast) => commit({ ...prefs, finalsLast }),

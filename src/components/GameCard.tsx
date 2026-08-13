@@ -22,6 +22,9 @@ import { LiveBadge } from "./ui";
  *
  * Expanding does not navigate, so you can scan a whole slate's odds without
  * losing your place in the feed.
+ *
+ * The header star is one-time Watching (this game only). Team Follow lives in
+ * the expanded QuickActions row — lasting fandom, not a single matchup.
  */
 export function GameCard({
   event,
@@ -35,8 +38,10 @@ export function GameCard({
   defaultExpanded?: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const { toggleWatch, isWatching } = usePreferences();
   const league = LEAGUES[event.league];
   const href = `/game/${event.league}/${event.id}`;
+  const watching = isWatching(event.league, event.id);
 
   return (
     <article className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-line-soft)] bg-[var(--color-surface)]">
@@ -59,7 +64,32 @@ export function GameCard({
             </span>
           ) : null}
         </div>
-        <LiveBadge status={event.status} />
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() =>
+              toggleWatch({
+                league: event.league,
+                eventId: event.id,
+                startsAt: event.status.startsAt,
+                shortName: event.shortName || event.name,
+                state: event.status.state,
+              })
+            }
+            aria-pressed={watching}
+            aria-label={
+              watching
+                ? `Stop watching ${event.shortName || event.name}`
+                : `Watch ${event.shortName || event.name}`
+            }
+            className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors active:bg-[var(--color-surface-2)] ${
+              watching ? "text-[var(--color-warn)]" : "text-[var(--color-muted)]"
+            }`}
+          >
+            <StarIcon className="h-4 w-4" filled={watching} />
+          </button>
+          <LiveBadge status={event.status} />
+        </div>
       </header>
 
       <Link href={href} className="block active:bg-[var(--color-surface-2)]">
@@ -288,13 +318,14 @@ function QuickActions({ event }: { event: SportEvent }) {
           }
           aria-pressed={favorited}
           aria-label={favorited ? `Unfollow ${home.displayName}` : `Follow ${home.displayName}`}
-          className={`rounded-lg px-2.5 py-2 active:bg-[var(--color-surface-3)] ${
+          className={`flex items-center gap-1 rounded-lg px-2.5 py-2 text-[12px] font-semibold active:bg-[var(--color-surface-3)] ${
             favorited
               ? "bg-[var(--color-warn)]/15 text-[var(--color-warn)]"
               : "bg-[var(--color-surface-2)] text-[var(--color-muted)]"
           }`}
         >
           <StarIcon className="h-4 w-4" filled={favorited} />
+          {favorited ? "Following" : "Follow"}
         </button>
       ) : null}
     </div>

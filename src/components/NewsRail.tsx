@@ -85,7 +85,7 @@ export function FavoritesHint() {
       className="mx-4 flex items-center justify-between rounded-[var(--radius-card)] border border-dashed border-[var(--color-line)] px-4 py-3 active:bg-[var(--color-surface)]"
     >
       <span className="text-[13px] text-[var(--color-muted)]">
-        Follow teams to pin them to the top
+        Follow teams to pin them — or star a game to watch it once
       </span>
       <span className="text-[13px] font-semibold text-[var(--color-accent)]">Add</span>
     </Link>

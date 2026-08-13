@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePreferences } from "@/components/PreferencesProvider";
 import { StarIcon } from "@/components/icons";
 import { LEAGUES_BY_SPORT } from "@/lib/leagues";
+import { formatDayLabel } from "@/lib/format";
 
 /**
  * Preferences.
@@ -13,7 +14,7 @@ import { LEAGUES_BY_SPORT } from "@/lib/leagues";
  * main control surface, not a settings afterthought.
  */
 export default function MePage() {
-  const { prefs, toggleLeague, toggleTeam, setShowOdds, setFinalsLast, syncing } =
+  const { prefs, toggleLeague, toggleTeam, toggleWatch, setShowOdds, setFinalsLast, syncing } =
     usePreferences();
 
   return (
@@ -100,7 +101,55 @@ export default function MePage() {
           </ul>
         ) : (
           <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-line)] px-4 py-5 text-center text-[13px] text-[var(--color-faint)]">
-            Tap the star on any team or game card to pin it to the top of your feed.
+            Tap Follow on a game card to pin a team to the top of your feed.
+          </p>
+        )}
+      </section>
+
+      <section className="px-4 pt-5">
+        <div className="flex items-baseline justify-between gap-2 pb-2">
+          <h2 className="text-[13px] font-bold uppercase tracking-[0.09em] text-[var(--color-muted)]">
+            Watching
+          </h2>
+          {prefs.watching.length ? (
+            <Link
+              href="/?view=watching"
+              className="text-[12px] font-semibold text-[var(--color-accent)]"
+            >
+              View all
+            </Link>
+          ) : null}
+        </div>
+
+        {prefs.watching.length ? (
+          <ul className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-line-soft)]">
+            {prefs.watching.map((game) => (
+              <li
+                key={`${game.league}-${game.eventId}`}
+                className="flex items-center gap-3 border-b border-[var(--color-line-soft)] bg-[var(--color-surface)] px-3.5 py-2.5 last:border-0"
+              >
+                <Link href={`/game/${game.league}/${game.eventId}`} className="min-w-0 flex-1">
+                  <span className="block truncate text-[13.5px] font-medium text-[var(--color-text)]">
+                    {game.shortName}
+                  </span>
+                  <span className="block text-[11px] text-[var(--color-faint)]">
+                    {formatDayLabel(game.startsAt)}
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => toggleWatch(game)}
+                  aria-label={`Stop watching ${game.shortName}`}
+                  className="text-[var(--color-warn)]"
+                >
+                  <StarIcon className="h-[18px] w-[18px]" filled />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-line)] px-4 py-5 text-center text-[13px] text-[var(--color-faint)]">
+            Star any game to track it once. It drops off after the game.
           </p>
         )}
       </section>

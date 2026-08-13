@@ -1,5 +1,6 @@
 import { DEFAULT_LEAGUES, isLeagueId } from "./leagues";
-import type { FavoriteTeam, LeagueId, Preferences } from "./types";
+import type { FavoriteTeam, LeagueId, Preferences, WatchedGame } from "./types";
+import { pruneWatchlist } from "./watchlist";
 
 /**
  * Preferences live in a cookie rather than only localStorage.
@@ -18,9 +19,25 @@ export const PREFS_COOKIE = "sports_prefs";
 export const DEFAULT_PREFERENCES: Preferences = {
   leagues: DEFAULT_LEAGUES,
   teams: [],
+  watching: [],
   showOdds: true,
   finalsLast: true,
 };
+
+function parseWatchedGames(raw: unknown): WatchedGame[] {
+  if (!Array.isArray(raw)) return [];
+
+  return raw.filter((entry): entry is WatchedGame => {
+    if (!entry || typeof entry !== "object") return false;
+    const game = entry as Partial<WatchedGame>;
+    return (
+      typeof game.eventId === "string" &&
+      typeof game.startsAt === "string" &&
+      typeof game.shortName === "string" &&
+      isLeagueId(game.league as string)
+    );
+  });
+}
 
 export function parsePreferences(raw: string | undefined): Preferences {
   if (!raw) return DEFAULT_PREFERENCES;
@@ -42,9 +59,12 @@ export function parsePreferences(raw: string | undefined): Preferences {
         )
       : [];
 
+    const watching = pruneWatchlist(parseWatchedGames(parsed.watching));
+
     return {
       leagues: leagues.length ? leagues : DEFAULT_PREFERENCES.leagues,
       teams,
+      watching,
       showOdds: parsed.showOdds !== false,
       finalsLast: parsed.finalsLast !== false,
     };
