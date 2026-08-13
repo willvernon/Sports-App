@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -30,6 +30,7 @@ import {
 } from "@/lib/hooks/usePlayer";
 import { usePlayerPro } from "@/lib/hooks/usePro";
 import { cn } from "@/lib/utils";
+import { navigateBack } from "@/lib/utils/navigation";
 import { teamCssColor, teamCssColorAlpha } from "@/lib/utils/teamColors";
 import type { RankedMetric } from "@/lib/types";
 
@@ -89,7 +90,7 @@ export default function PlayerPage() {
   const [tab, setTab] = useState<Tab>("games");
   const [compareOpen, setCompareOpen] = useState(false);
 
-  const { data: player, isLoading, isError } = usePlayer(id);
+  const { data: player, isLoading, isError, refetch } = usePlayer(id);
   const { data: performances = [], isLoading: perfsLoading } =
     usePlayerPerformances(id);
   const { data: splitsData } = usePlayerSplits(id);
@@ -120,13 +121,49 @@ export default function PlayerPage() {
   }, [player, fantasy]);
 
   const advancedMetrics = pro?.advanced ?? [];
+  const hasUsage =
+    Boolean(pro?.usage.snapPct) ||
+    Boolean(pro?.usage.routePct) ||
+    Boolean(pro?.usage.targetShare) ||
+    Boolean(pro?.usage.carryShare) ||
+    Boolean(pro?.usage.usageRate);
+  const hasTrends =
+    Boolean(pro?.trends.flags.length) ||
+    (pro?.trends.l5VsSeason.l5 !== undefined &&
+      pro.trends.l5VsSeason.l5 !== "—");
+  const hasSituations = (pro?.situationSplits.rows.length ?? 0) > 0;
+  const hasEdge =
+    advancedMetrics.length > 0 || hasUsage || hasTrends || hasSituations;
+  const hasFantasy = Boolean(fantasy);
+  const hasCareer = career.length > 0;
+  const hasSplits = (splitsData?.splits.length ?? 0) > 0;
+
+  const visibleTabs = useMemo(
+    () =>
+      TABS.filter((t) => {
+        if (t.value === "edge") return hasEdge;
+        if (t.value === "fantasy") return hasFantasy;
+        if (t.value === "career") return hasCareer;
+        if (t.value === "splits") return hasSplits;
+        return true;
+      }),
+    [hasEdge, hasFantasy, hasCareer, hasSplits]
+  );
+
+  useEffect(() => {
+    if (!visibleTabs.some((item) => item.value === tab)) {
+      setTab("games");
+    }
+  }, [visibleTabs, tab]);
+
+  const goBack = useCallback(() => navigateBack(router), [router]);
 
   return (
     <AppShell width="feed" className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
-          onClick={() => router.back()}
+          onClick={goBack}
           className="flex min-h-[44px] items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ChevronLeft className="h-4 w-4" />
@@ -154,6 +191,16 @@ export default function PlayerPage() {
       ) : isError || !player ? (
         <div className="rounded-2xl bg-white/[0.04] px-6 py-12 text-center">
           <p className="text-sm font-medium">Player not found</p>
+          <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
+            This player may have moved, or the feed is temporarily down.
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="mt-4 min-h-[44px] rounded-full bg-white/10 px-4 text-sm font-medium hover:bg-white/15"
+          >
+            Retry
+          </button>
         </div>
       ) : (
         <>
@@ -248,9 +295,11 @@ export default function PlayerPage() {
 
           {pro?.matchup && <NextMatchupCard matchup={pro.matchup} />}
 
-          <div className="xl:hidden">
-            <DashboardTabs tabs={TABS} value={tab} onChange={setTab} />
-          </div>
+          {visibleTabs.length > 1 && (
+            <div className="xl:hidden">
+              <DashboardTabs tabs={visibleTabs} value={tab} onChange={setTab} />
+            </div>
+          )}
 
           {/* Primary workspace: recent games + fantasy */}
           <div className="space-y-4 xl:grid xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start xl:gap-6 xl:space-y-0">
@@ -265,55 +314,59 @@ export default function PlayerPage() {
             </AdaptiveSection>
 
             <div className="space-y-4 xl:sticky xl:top-24 xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto xl:pr-1">
-              <AdaptiveSection id="fantasy" activeId={tab} title="Fantasy">
-                {fantasy ? (
-                  <FantasySeries summary={fantasy} />
-                ) : (
-                  <div className="rounded-2xl bg-white/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
-                    Fantasy data unavailable.
-                  </div>
-                )}
-              </AdaptiveSection>
+              {hasFantasy && (
+                <AdaptiveSection id="fantasy" activeId={tab} title="Fantasy">
+                  <FantasySeries summary={fantasy!} />
+                </AdaptiveSection>
+              )}
 
-              <AdaptiveSection id="splits" activeId={tab} title="Splits">
-                <SplitsTable splits={splitsData?.splits ?? []} />
-              </AdaptiveSection>
+              {hasSplits && (
+                <AdaptiveSection id="splits" activeId={tab} title="Splits">
+                  <SplitsTable splits={splitsData?.splits ?? []} />
+                </AdaptiveSection>
+              )}
 
-              <AdaptiveSection id="career" activeId={tab} title="Career">
-                <CareerTable
-                  seasons={career}
-                  position={player.position}
-                />
-              </AdaptiveSection>
+              {hasCareer && (
+                <AdaptiveSection id="career" activeId={tab} title="Career">
+                  <CareerTable
+                    seasons={career}
+                    position={player.position}
+                  />
+                </AdaptiveSection>
+              )}
             </div>
           </div>
 
           {/* Secondary depth — after the log so it never pushes production off-screen */}
-          <AdaptiveSection id="edge" activeId={tab} title="Edge intel">
-            <div className="space-y-3">
-              {advancedMetrics.length > 0 && (
-                <div>
-                  <h3 className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Advanced
-                  </h3>
-                  <StatStrip
-                    metrics={advancedMetrics}
-                    position={player.position}
-                    variant="rank"
-                  />
-                </div>
-              )}
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {pro?.usage && <UsagePanel usage={pro.usage} />}
-                {pro?.trends && <TrendsPanel trends={pro.trends} />}
-                {pro?.situationSplits && (
-                  <div className="md:col-span-2 xl:col-span-1">
-                    <SituationSplits splits={pro.situationSplits} />
+          {hasEdge && (
+            <AdaptiveSection id="edge" activeId={tab} title="Edge intel">
+              <div className="space-y-3">
+                {advancedMetrics.length > 0 && (
+                  <div>
+                    <h3 className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      Advanced
+                    </h3>
+                    <StatStrip
+                      metrics={advancedMetrics}
+                      position={player.position}
+                      variant="rank"
+                    />
                   </div>
                 )}
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {hasUsage && pro?.usage && <UsagePanel usage={pro.usage} />}
+                  {hasTrends && pro?.trends && (
+                    <TrendsPanel trends={pro.trends} />
+                  )}
+                  {hasSituations && pro?.situationSplits && (
+                    <div className="md:col-span-2 xl:col-span-1">
+                      <SituationSplits splits={pro.situationSplits} />
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          </AdaptiveSection>
+            </AdaptiveSection>
+          )}
 
           {pro?.provenance && (
             <DataHonesty provenance={pro.provenance} className="pb-2" />

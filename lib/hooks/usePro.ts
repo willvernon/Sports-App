@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { getProvider } from "@/lib/data";
+import { POLLING_INTERVALS } from "@/lib/constants";
 import type { UserBet } from "@/lib/types";
 import {
   getBetJournalStats,
@@ -38,8 +39,7 @@ export function useGamePro(id: string | null) {
     refetchInterval: (query) => {
       const data = query.state.data;
       if (!data) return false;
-      // Live games produce play-by-play; scheduled finals don't need 60s churn.
-      if (data.playByPlay.length > 0) return 45_000;
+      if (data.gameStatus === "live") return POLLING_INTERVALS.LIVE_GAMES;
       return false;
     },
   });

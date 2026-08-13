@@ -146,7 +146,7 @@ function Chip({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "min-h-[40px] rounded-full px-4 text-sm font-medium transition-colors disabled:opacity-50",
+        "min-h-[44px] rounded-full px-4 text-sm font-medium transition-colors disabled:opacity-50",
         "active:scale-[0.97]",
         active
           ? "bg-white text-black"

@@ -5,7 +5,7 @@ import { getProvider } from "@/lib/data";
 
 /**
  * Fantasy strip on the scores dashboard.
- * Still mock-backed — poll gently so we don't pretend this is a live box score.
+ * Live ESPN mode returns an empty roster; mock mode shows sample players.
  */
 export function useFantasyRoster() {
   return useQuery({

@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getProvider } from "@/lib/data";
+import { POLLING_INTERVALS } from "@/lib/constants";
 import type { CreateBetInput, UpdateBetInput } from "@/lib/data";
 import type { BetsResponse } from "@/lib/types";
 
@@ -19,7 +20,9 @@ export function useBets() {
       const hasLivePending = data.bets.some(
         (bet) => bet.status === "pending" && bet.game?.status === "live"
       );
-      return hasLivePending ? 30000 : 60000;
+      return hasLivePending
+        ? POLLING_INTERVALS.LIVE_GAMES
+        : POLLING_INTERVALS.SCHEDULED_GAMES;
     },
   });
 }

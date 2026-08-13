@@ -5,6 +5,7 @@ import type { Game } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useGameDetails } from "@/lib/hooks/useGameDetails";
 import { useGamePro } from "@/lib/hooks/usePro";
+import { useProfile } from "@/lib/hooks/useProfile";
 import { GameDetailHeader } from "@/components/scores/GameDetailHeader";
 import { HeadToHeadCompare } from "@/components/scores/HeadToHeadCompare";
 import { PlayerStats } from "@/components/scores/PlayerStats";
@@ -41,6 +42,8 @@ export function GameDetailView({
   } = useGameDetails(game.id);
 
   const { data: pro, isLoading: proLoading } = useGamePro(game.id);
+  const { profile } = useProfile();
+  const timezone = profile?.timezone;
 
   // Prefer live detail status/clock when the summary is fresher than the card.
   const displayGame: Game = {
@@ -142,6 +145,7 @@ export function GameDetailView({
         game={displayGame}
         details={details}
         onNavigateAway={onNavigateAway}
+        timezone={timezone}
       />
 
       {/* Desktop: compare + intel | markets | box */}

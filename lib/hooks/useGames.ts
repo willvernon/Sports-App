@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { getProvider } from "@/lib/data";
+import { POLLING_INTERVALS } from "@/lib/constants";
 import type { DateScope, GamesFilter, League } from "@/lib/types";
 
 export function useGames(
@@ -44,15 +45,12 @@ export function useGames(
     // not flash the previous slate. Same-key polls keep `data` automatically.
     refetchInterval: (query) => {
       const data = query.state.data;
-      if (!data?.games?.length) {
-        return dateScope === "today" ? 60_000 : 5 * 60_000;
+      const hasLive = data?.games?.some((g) => g.status === "live");
+      if (hasLive) return POLLING_INTERVALS.LIVE_GAMES;
+      if (dateScope === "today" || dateScope === "upcoming") {
+        return POLLING_INTERVALS.SCHEDULED_GAMES;
       }
-      const hasLive = data.games.some((g) => g.status === "live");
-      if (hasLive) return 30_000;
-      if (dateScope === "today") return 60_000;
-      if (dateScope === "upcoming") return 5 * 60_000;
-      // Previous / yesterday finals — almost static.
-      return 10 * 60_000;
+      return false;
     },
   });
 }

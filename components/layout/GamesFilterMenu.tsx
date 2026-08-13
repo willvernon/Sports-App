@@ -37,7 +37,7 @@ export function GamesFilterMenu({
             aria-pressed={active}
             onClick={() => onFilterChange(option.value as GamesFilter)}
             className={cn(
-              "flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors md:min-h-[36px]",
+              "flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors",
               "active:scale-[0.97]",
               active
                 ? "bg-white/15 text-foreground"

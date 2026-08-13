@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { FantasyPlayer } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { getProviderMode } from "@/lib/data";
 
 interface FantasyBinProps {
   players: FantasyPlayer[];
@@ -44,6 +45,7 @@ export function FantasyBin({ players, isLoading }: FantasyBinProps) {
           Fantasy
         </h2>
         <span className="text-xs text-muted-foreground">
+          {getProviderMode() === "mock" ? "Sample · " : ""}
           {players.length} players
         </span>
       </div>
@@ -56,7 +58,7 @@ export function FantasyBin({ players, isLoading }: FantasyBinProps) {
               href={`/players/${player.id}`}
               className={cn(
                 "flex w-[108px] shrink-0 flex-col rounded-2xl bg-white/[0.06] p-3 transition-colors active:bg-white/10",
-                live && "ring-1 ring-red-500/40"
+                live && "ring-1 ring-primary/40"
               )}
             >
               <div className="mb-2 flex items-center gap-2">
@@ -82,7 +84,7 @@ export function FantasyBin({ players, isLoading }: FantasyBinProps) {
               <div
                 className={cn(
                   "mt-1 text-lg font-bold tabular-nums tracking-tight",
-                  live && "text-red-400"
+                  live && "text-primary"
                 )}
               >
                 {player.fantasyPoints.toFixed(1)}
@@ -90,7 +92,7 @@ export function FantasyBin({ players, isLoading }: FantasyBinProps) {
               <div
                 className={cn(
                   "mt-0.5 truncate text-[10px]",
-                  live ? "font-medium text-red-400" : "text-muted-foreground"
+                  live ? "font-medium text-primary" : "text-muted-foreground"
                 )}
               >
                 {statusLabel(player)}

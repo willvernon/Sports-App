@@ -25,21 +25,11 @@ const nextConfig = {
   async headers() {
     return [
       {
-        source: "/api/games",
+        source: "/:path*",
         headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=30, s-maxage=60, stale-while-revalidate=300",
-          },
-        ],
-      },
-      {
-        source: "/api/bets",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "private, max-age=0, must-revalidate",
-          },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "DENY" },
         ],
       },
       {
@@ -63,9 +53,7 @@ const nextConfig = {
     ];
   },
   typescript: {
-    // Note: This allows production builds to successfully complete even with type errors
-    // Temporary: allow build without strict generated DB types (user store undecided)
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   eslint: {
     // Note: This allows production builds to successfully complete even with ESLint errors

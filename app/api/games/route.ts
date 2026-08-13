@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchGamesForScope } from "@/lib/espn/service";
+import { apiFail } from "@/lib/api/errors";
+import {
+  allowRequest,
+  clientKey,
+  rateLimitResponse,
+} from "@/lib/api/rateLimit";
+import { sanitizeTimezone } from "@/lib/utils/date";
 import type { DateScope, League } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -22,8 +29,8 @@ export async function GET(request: NextRequest) {
     const { searchParams } = request.nextUrl;
     const leagueParam = (searchParams.get("league") ?? "all") as League | "all";
     const dateScope = (searchParams.get("dateScope") ?? "today") as DateScope;
-    const teamId = searchParams.get("teamId") ?? undefined;
-    const timezone = searchParams.get("timezone") ?? undefined;
+    const teamId = searchParams.get("teamId")?.slice(0, 64) || undefined;
+    const timezone = sanitizeTimezone(searchParams.get("timezone"));
 
     if (!SCOPES.has(dateScope)) {
       return NextResponse.json(
@@ -33,6 +40,11 @@ export async function GET(request: NextRequest) {
     }
     if (!LEAGUES.has(leagueParam)) {
       return NextResponse.json({ error: "Invalid league" }, { status: 400 });
+    }
+
+    const limit = dateScope === "upcoming" ? 20 : 60;
+    if (!allowRequest(`games:${clientKey(request)}`, limit)) {
+      return rateLimitResponse();
     }
 
     const games = await fetchGamesForScope({
@@ -47,7 +59,6 @@ export async function GET(request: NextRequest) {
       games,
       fetchedAt: new Date().toISOString(),
     });
-    // CDN / browser hint — live slate stays hot.
     res.headers.set(
       "Cache-Control",
       hasLive
@@ -56,10 +67,6 @@ export async function GET(request: NextRequest) {
     );
     return res;
   } catch (error) {
-    console.error("[api/games]", error);
-    return NextResponse.json(
-      { error: "Failed to fetch games" },
-      { status: 502 }
-    );
+    return apiFail("api/games", error, "Failed to fetch games");
   }
 }

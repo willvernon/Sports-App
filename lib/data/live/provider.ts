@@ -31,8 +31,34 @@ import type {
   TeamProfile,
   UserBet,
 } from "@/lib/types";
-import { calculateLiveResult } from "@/lib/betting/calculations";
+import {
+  calculateLiveResult,
+  validateBetAmount,
+  validateLine,
+  validateOdds,
+} from "@/lib/betting/calculations";
 import { readJson, writeJson } from "@/lib/data/mock/storage";
+
+class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
+}
+
+function persistBets(bets: UserBet[]) {
+  writeJson(
+    "bets",
+    bets.map(({ game: _g, team: _t, ...rest }) => rest)
+  );
+}
 
 /** Mock fixture team ids → live ESPN-prefixed ids for existing local profiles. */
 const MOCK_FAVORITE_MAP: Record<string, string> = {
@@ -91,7 +117,8 @@ async function apiGet<T>(
   });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(
+    throw new ApiError(
+      res.status,
       `API ${path} failed: ${res.status}${body ? ` ${body.slice(0, 120)}` : ""}`
     );
   }
@@ -193,8 +220,9 @@ export const liveProvider: SportsDataProvider = {
         `/api/games/${encodeURIComponent(id)}`
       );
       return data.game;
-    } catch {
-      return mockProvider.getGame(id);
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
     }
   },
 
@@ -203,19 +231,16 @@ export const liveProvider: SportsDataProvider = {
       return await apiGet<GameDetailResponse>(
         `/api/games/${encodeURIComponent(id)}/detail`
       );
-    } catch {
-      return mockProvider.getGameDetail(id);
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
     }
   },
 
   async getTeams(league) {
-    try {
-      const qs = league ? `?league=${league}` : "";
-      const data = await apiGet<{ teams: Team[] }>(`/api/teams${qs}`);
-      return data.teams;
-    } catch {
-      return mockProvider.getTeams(league);
-    }
+    const qs = league ? `?league=${league}` : "";
+    const data = await apiGet<{ teams: Team[] }>(`/api/teams${qs}`);
+    return data.teams;
   },
 
   async getTeam(id) {
@@ -224,8 +249,9 @@ export const liveProvider: SportsDataProvider = {
         `/api/teams/${encodeURIComponent(id)}`
       );
       return data.profile;
-    } catch {
-      return mockProvider.getTeam(id);
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
     }
   },
 
@@ -234,9 +260,10 @@ export const liveProvider: SportsDataProvider = {
       const data = await apiGet<{ roster: PlayerProfile[] }>(
         `/api/teams/${encodeURIComponent(id)}/roster`
       );
-      return data.roster;
-    } catch {
-      return mockProvider.getTeamRoster(id);
+      return data.roster ?? [];
+    } catch (error) {
+      if (isNotFound(error)) return [];
+      throw error;
     }
   },
 
@@ -245,26 +272,27 @@ export const liveProvider: SportsDataProvider = {
       const data = await apiGet<{ performances: TeamPerformance[] }>(
         `/api/teams/${encodeURIComponent(id)}/schedule`
       );
-      return data.performances;
-    } catch {
-      return mockProvider.getTeamPerformances(id);
+      return data.performances ?? [];
+    } catch (error) {
+      if (isNotFound(error)) return [];
+      throw error;
     }
   },
 
-  // Still mock: advanced splits/benchmarks/fantasy until analytics pipeline
-  getTeamSplits: (id) => mockProvider.getTeamSplits(id),
-  getTeamBenchmarks: (id) => mockProvider.getTeamBenchmarks(id),
-  getTeamPlayerAverages: (id) => mockProvider.getTeamPlayerAverages(id),
-  getFantasyRoster: () => mockProvider.getFantasyRoster(),
+  // Advanced analytics need a computed pipeline — never fill with mock IDs.
+  getTeamSplits: async () => [],
+  getTeamBenchmarks: async () => [],
+  getTeamPlayerAverages: async () => [],
+  getFantasyRoster: async () => [],
 
   async search(params: { q: string; type?: SearchType }) {
-    try {
-      return await apiGet<SearchResult>(
-        `/api/search?q=${encodeURIComponent(params.q)}&type=${params.type ?? "all"}`
-      );
-    } catch {
-      return mockProvider.search(params);
+    const q = params.q.trim();
+    if (q.length < 2) {
+      return { players: [], teams: [], games: [] };
     }
+    return apiGet<SearchResult>(
+      `/api/search?q=${encodeURIComponent(q)}&type=${params.type ?? "all"}`
+    );
   },
 
   async getPlayer(id) {
@@ -273,8 +301,9 @@ export const liveProvider: SportsDataProvider = {
         `/api/players/${encodeURIComponent(id)}`
       );
       return data.player;
-    } catch {
-      return mockProvider.getPlayer(id);
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
     }
   },
 
@@ -283,49 +312,55 @@ export const liveProvider: SportsDataProvider = {
       const data = await apiGet<{ performances: PlayerPerformance[] }>(
         `/api/players/${encodeURIComponent(id)}/performances`
       );
-      return data.performances;
-    } catch {
-      return mockProvider.getPlayerPerformances(id);
+      return data.performances ?? [];
+    } catch (error) {
+      if (isNotFound(error)) return [];
+      throw error;
     }
   },
 
-  getPlayerSplits: (id) => mockProvider.getPlayerSplits(id),
-  getPlayerFantasy: (id) => mockProvider.getPlayerFantasy(id),
-  getPlayerCareer: (id) => mockProvider.getPlayerCareer(id),
-  getCompareMetrics: (kind, id) => mockProvider.getCompareMetrics(kind, id),
+  getPlayerSplits: async () => null,
+  getPlayerFantasy: async () => null,
+  getPlayerCareer: async () => [],
+
+  async getCompareMetrics(kind, id) {
+    if (kind === "player") {
+      const player = await this.getPlayer(id);
+      return player?.seasonStats.metrics ?? [];
+    }
+    const team = await this.getTeam(id);
+    return team?.seasonStats.metrics ?? [];
+  },
 
   async getPlayerPro(id) {
-    try {
-      const player = await this.getPlayer(id);
-      if (!player) return mockProvider.getPlayerPro(id);
-      const now = new Date().toISOString();
-      return {
+    const player = await this.getPlayer(id);
+    if (!player) return null;
+    const now = new Date().toISOString();
+    return {
+      playerId: id,
+      injury: { status: "healthy", updatedAt: now },
+      usage: { gamesSampled: player.seasonStats.gamesPlayed },
+      matchup: null,
+      trends: {
         playerId: id,
-        injury: { status: "healthy", updatedAt: now },
-        usage: { gamesSampled: player.seasonStats.gamesPlayed },
-        matchup: null,
-        trends: {
-          playerId: id,
-          l5VsSeason: { label: "—", l5: "—", season: "—", delta: "—" },
-          flags: [],
-          sampleNote: "Trend flags require advanced feed",
-        },
-        situationSplits: {
-          playerId: id,
-          rows: [],
-          sampleNote: "Situation splits require advanced feed",
-          updatedAt: now,
-        },
-        advanced: player.seasonStats.metrics,
-        provenance: {
-          source: "ESPN player card",
-          updatedAt: now,
-          sampleNote: "Season metrics from ESPN · advanced edge not free",
-        },
-      } satisfies PlayerProBundle;
-    } catch {
-      return mockProvider.getPlayerPro(id);
-    }
+        l5VsSeason: { label: "—", l5: "—", season: "—", delta: "—" },
+        flags: [],
+        sampleNote: "Trend flags require advanced feed",
+      },
+      situationSplits: {
+        playerId: id,
+        rows: [],
+        sampleNote: "Situation splits require advanced feed",
+        updatedAt: now,
+      },
+      // Don't duplicate the season strip as "advanced".
+      advanced: [],
+      provenance: {
+        source: "ESPN player card",
+        updatedAt: now,
+        sampleNote: "Season metrics from ESPN · advanced edge not free",
+      },
+    } satisfies PlayerProBundle;
   },
 
   async getTeamPro(id) {
@@ -333,8 +368,9 @@ export const liveProvider: SportsDataProvider = {
       return await apiGet<TeamProBundle>(
         `/api/teams/${encodeURIComponent(id)}/pro`
       );
-    } catch {
-      return mockProvider.getTeamPro(id);
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
     }
   },
 
@@ -343,14 +379,16 @@ export const liveProvider: SportsDataProvider = {
       return await apiGet<GameProContext>(
         `/api/games/${encodeURIComponent(id)}/pro`
       );
-    } catch {
-      return mockProvider.getGamePro(id);
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
     }
   },
 
   async getBets() {
     const stored = readJson<UserBet[] | null>("bets", null) ?? [];
     const hydrated: UserBet[] = [];
+    let settled = false;
 
     for (const bet of stored) {
       let game = bet.game;
@@ -371,20 +409,23 @@ export const liveProvider: SportsDataProvider = {
             result_amount: result.resultAmount,
             settled_at: new Date().toISOString(),
           };
+          settled = true;
         }
       }
       hydrated.push(next);
     }
 
-    // Persist settlements without embedding full game blobs.
-    writeJson(
-      "bets",
-      hydrated.map(({ game: _g, team: _t, ...rest }) => rest)
-    );
+    if (settled) persistBets(hydrated);
     return hydrated;
   },
 
   async createBet(input: CreateBetInput) {
+    if (!validateBetAmount(input.amount) || !validateOdds(input.odds)) {
+      throw new Error("Invalid bet amount or odds");
+    }
+    if (!validateLine(input.line)) {
+      throw new Error("Invalid line");
+    }
     const game = await this.getGame(input.game_id);
     if (!game) throw new Error("Game not found");
     const stamp = new Date().toISOString();
@@ -421,16 +462,39 @@ export const liveProvider: SportsDataProvider = {
     };
     const existing = readJson<UserBet[] | null>("bets", null) ?? [];
     const next = [bet, ...existing];
-    writeJson(
-      "bets",
-      next.map(({ game: _g, team: _t, ...rest }) => rest)
-    );
+    persistBets(next);
     return bet;
   },
 
-  updateBet: (id: string, input: UpdateBetInput) =>
-    mockProvider.updateBet(id, input),
-  deleteBet: (id: string) => mockProvider.deleteBet(id),
+  async updateBet(id: string, input: UpdateBetInput) {
+    if (input.amount !== undefined && !validateBetAmount(input.amount)) {
+      throw new Error("Invalid bet amount");
+    }
+    if (input.odds !== undefined && !validateOdds(input.odds)) {
+      throw new Error("Invalid odds");
+    }
+    if (input.line !== undefined && !validateLine(input.line)) {
+      throw new Error("Invalid line");
+    }
+    const stored = readJson<UserBet[] | null>("bets", null) ?? [];
+    const idx = stored.findIndex((bet) => bet.id === id);
+    if (idx < 0) throw new Error("Bet not found");
+    const updated: UserBet = {
+      ...stored[idx],
+      ...input,
+      updated_at: new Date().toISOString(),
+    };
+    stored[idx] = updated;
+    persistBets(stored);
+    const game =
+      (await this.getGame(updated.game_id)) ?? updated.game ?? stored[idx].game;
+    return { ...updated, game };
+  },
+
+  async deleteBet(id: string) {
+    const stored = readJson<UserBet[] | null>("bets", null) ?? [];
+    persistBets(stored.filter((bet) => bet.id !== id));
+  },
   getWatchlist: () => mockProvider.getWatchlist(),
   toggleWatch: (gameId: string) => mockProvider.toggleWatch(gameId),
 

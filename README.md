@@ -94,18 +94,19 @@ These were decided deliberately. Don't reverse them without a reason.
 
 ### Built and working
 
-- **Home feed** (`/scores`) — ESPN live slate, date scopes (prev / yesterday / today / upcoming + auto-fallback), day separators, responsive grid, fantasy strip (mock)
-- **Game detail** (`/games/[id]`) — linkable route, live polling, ESPN boxscore + scoring PBP + pick-center markets
+- **Home feed** (`/scores`) — ESPN live slate, date scopes (prev / yesterday / today / upcoming + auto-fallback), day separators, responsive grid. Fantasy strip is mock-only and hidden in live mode.
+- **Game detail** (`/games/[id]`) — linkable route, live polling, ESPN boxscore + scoring PBP + pick-center markets. Implied win % is labelled as such (not public tickets/money).
 - **Game card** — lines, win-prob bar (team labels + join marker), plain logos, records, broadcast/venue
-- **Team page** — ESPN profile, roster, schedule, depth chart + injuries when available
-- **Player page** — ESPN profile + game log (advanced edge/fantasy still light)
-- **Search** — live ESPN players/teams + upcoming games by name
+- **Team page** — ESPN profile, roster, schedule, depth chart + injuries when available. Fabricated “history” records removed.
+- **Player page** — ESPN profile + game log. Empty mock-only edge/fantasy/career tabs stay hidden in live mode.
+- **Search** — live ESPN players/teams + upcoming games by name (debounced, 2-character minimum)
+- **Compare** — season stats vs a searched player or same-league team
 - **App shell** — one `AppShell` / nav source of truth
 - **Bets** — local tracking (nav parked)
 
 ### Data reality
 
-**Hybrid live provider (default):** ESPN for scores/teams/players/search; browser `localStorage` for bets/watchlist/profile; mock for advanced analytics without a free feed.
+**Hybrid live provider (default):** ESPN for scores/teams/players/search; browser `localStorage` for bets/watchlist/profile. Live mode **does not** fall back to mock fixtures on API errors.
 
 Set `NEXT_PUBLIC_DATA_PROVIDER=mock` for full offline fixtures. Redis is still a no-op stub; process-local TTL cache only. **User auth / multi-device sync are still undecided** (draft SQL in `db/migrations/` is historical, not a plan).
 

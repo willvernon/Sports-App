@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchGameById } from "@/lib/espn/service";
+import { apiFail } from "@/lib/api/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,10 +24,6 @@ export async function GET(
     );
     return res;
   } catch (error) {
-    console.error("[api/games/id]", error);
-    return NextResponse.json(
-      { error: "Failed to fetch game" },
-      { status: 502 }
-    );
+    return apiFail("api/games/id", error, "Failed to fetch game");
   }
 }

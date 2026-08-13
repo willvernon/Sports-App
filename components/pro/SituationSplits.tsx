@@ -10,6 +10,8 @@ export function SituationSplits({
   splits: PlayerSituationSplits;
   className?: string;
 }) {
+  if (!splits.rows.length) return null;
+
   return (
     <section
       aria-label="Situation splits"

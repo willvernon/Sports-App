@@ -961,6 +961,7 @@ export function getGameProContext(gameId: string): GameProContext | null {
     h2h: getH2HSeries(gameId),
     keyMatchups: getKeyMatchups(gameId),
     sampleNote: "Pro game context · mock feeds (not live odds books)",
+    gameStatus: GAMES.find((g) => g.id === gameId)?.status,
   };
 }
 

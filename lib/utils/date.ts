@@ -203,3 +203,21 @@ export const US_TIMEZONES = [
   { value: "America/Anchorage", label: "Alaska Time (AKT)" },
   { value: "Pacific/Honolulu", label: "Hawaii Time (HST)" },
 ] as const;
+
+const TIMEZONE_RE = /^[A-Za-z0-9_+\-/]+$/;
+
+/** Drop obviously invalid IANA strings before they hit Intl. */
+export function sanitizeTimezone(
+  timezone?: string | null
+): string | undefined {
+  if (!timezone) return undefined;
+  const trimmed = timezone.trim();
+  if (
+    trimmed.length === 0 ||
+    trimmed.length > 64 ||
+    !TIMEZONE_RE.test(trimmed)
+  ) {
+    return undefined;
+  }
+  return trimmed;
+}

@@ -113,8 +113,8 @@ export function AddBetSheet({
           betData.line =
             customLine ??
             (selectedTeam === "home"
-              ? -(game.odds_spread || 0)
-              : game.odds_spread || 0);
+              ? game.odds_spread || 0
+              : -(game.odds_spread || 0));
           betData.odds = customOdds || -110;
           betData.description = `${
             selectedTeam === "home"

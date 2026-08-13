@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchTeamPro } from "@/lib/espn/service";
+import { apiFail } from "@/lib/api/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,10 +23,6 @@ export async function GET(
     );
     return res;
   } catch (error) {
-    console.error("[api/teams/id/pro]", error);
-    return NextResponse.json(
-      { error: "Failed to fetch team pro" },
-      { status: 502 }
-    );
+    return apiFail("api/teams/id/pro", error, "Failed to fetch team pro");
   }
 }

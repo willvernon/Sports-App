@@ -52,6 +52,8 @@ export function UsagePanel({
     },
   ].filter((c) => c.value !== undefined);
 
+  if (cells.length === 0) return null;
+
   return (
     <section
       aria-label="Usage and opportunity"

@@ -6,31 +6,27 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
-  reporter: "html",
+  reporter: "list",
   use: {
     baseURL: "http://localhost:3000",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
-
   projects: [
     {
-      name: "brave",
-      use: {
-        ...devices["Desktop Chrome"],
-        channel: undefined, // Don't use channel when using executablePath
-        launchOptions: {
-          executablePath:
-            "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-        },
-      },
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
     },
   ],
-
-  // webServer config commented out - connect to existing dev server
-  // webServer: {
-  //   command: 'npm run dev',
-  //   url: 'http://localhost:3000',
-  //   reuseExistingServer: !process.env.CI,
-  // },
+  webServer: {
+    command: "npm run dev",
+    url: "http://localhost:3000",
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+    env: {
+      ...process.env,
+      NEXT_PUBLIC_DATA_PROVIDER: "mock",
+      DATA_PROVIDER: "mock",
+    },
+  },
 });
