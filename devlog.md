@@ -89,8 +89,7 @@ Work journal — decisions, pivots, next. Not full docs.
 - Video feed (McAfee / ESPN / Barstool, game-vs-team toggle) still unbuilt
 - ~~Game detail as route~~ / ~~ESPN live provider~~ done later (see 2026-07-29+)
 
-> **Branch note:** `claude/home-feed-desktop-redesign` has one commit past the merge (`1c475ec`, player positional ranks) that duplicates what `69e3cc1` already did on main via `metricTone`. Don't merge it — take the main implementation.
-> `claude/sports-tracking-ux-v5kv49` is an **unrelated history** — a from-scratch app built when this repo briefly appeared empty. Not part of this lineage.
+> **Branch note (superseded 2026-08-13):** `claude/home-feed-desktop-redesign` had one commit past the merge (`1c475ec`) that duplicated `69e3cc1` on main. Deleted. `claude/sports-tracking-ux-v5kv49` is an unrelated history — still GitHub's default, so it cannot be deleted until default is switched to `main`.
 
 ---
 
@@ -203,5 +202,22 @@ Work journal — decisions, pivots, next. Not full docs.
 **Smoke:** Mahomes profile + game log; search Mahomes; TCU games; Chiefs depth/injuries
 
 **Next:** O/D benchmarks, Supabase user store, Redis, MLB
+
+---
+
+## *2026-08-13* — branch hygiene
+
+> Work from **`main`**. GitHub's default is still the stale Claude branch (token cannot change it).
+
+**Deleted (merged / leftover):**
+- `feat/player-page-layout` — already an ancestor of `main` (`8913f2b`)
+- `claude/home-feed-desktop-redesign` — merged at `37c9917`; leftover `1c475ec` duplicated positional ranks already on main via `metricTone`
+
+**Kept:**
+- `main` — current product (`038306b`, ESPN live data)
+- `feat/game-card-center-layout` — 1 commit ahead of `main`, 0 behind (`b5e6538` center cards / scores hardening). Already up to date; not merged.
+- `claude/sports-tracking-ux-v5kv49` — unrelated history, **cannot delete while it is the GitHub default**
+
+**Owner action required:** GitHub → Settings → General → Default branch → switch to `main`, then delete `claude/sports-tracking-ux-v5kv49`. Until then, `git clone` checks out the old empty-looking app.
 
 ---
