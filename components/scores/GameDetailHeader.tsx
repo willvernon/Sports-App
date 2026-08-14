@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import type { Game, GameDetailResponse, Team } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, formatTime } from "@/lib/utils";
 import { PossessionIndicator } from "@/components/scores/PossessionIndicator";
 import { FieldPositionStrip } from "@/components/scores/FieldPositionStrip";
 import { SpecialGameBadge } from "@/components/scores/SpecialGameBadge";
@@ -79,11 +79,13 @@ export function GameDetailHeader({
   game,
   details,
   onNavigateAway,
+  timezone,
 }: {
   game: Game;
   details?: GameDetailResponse | null;
   /** Close sheet before route change (Dialog + Link often fails) */
   onNavigateAway?: () => void;
+  timezone?: string;
 }) {
   const header = details?.header;
   const isLive = game.status === "live";
@@ -130,10 +132,7 @@ export function GameDetailHeader({
             </div>
           ) : (
             <div className="text-sm font-semibold text-muted-foreground">
-              {new Date(game.scheduled_date).toLocaleTimeString("en-US", {
-                hour: "numeric",
-                minute: "2-digit",
-              })}
+              {formatTime(game.scheduled_date, timezone)}
             </div>
           )}
 

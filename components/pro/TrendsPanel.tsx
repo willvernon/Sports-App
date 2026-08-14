@@ -18,6 +18,8 @@ export function TrendsPanel({
   className?: string;
 }) {
   const { l5VsSeason: l5 } = trends;
+  const hasTrendLine = l5.l5 !== "—" || l5.season !== "—" || l5.delta !== "—";
+  if (!hasTrendLine && trends.flags.length === 0) return null;
 
   return (
     <section

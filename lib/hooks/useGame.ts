@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { getProvider } from "@/lib/data";
+import { POLLING_INTERVALS } from "@/lib/constants";
 
 /**
  * Single game card payload — polls while live so the detail page scoreboard
@@ -21,8 +22,8 @@ export function useGame(gameId: string | null) {
     placeholderData: (prev) => prev,
     refetchInterval: (query) => {
       const status = query.state.data?.status;
-      if (status === "live") return 30_000;
-      if (status === "scheduled") return 60_000;
+      if (status === "live") return POLLING_INTERVALS.LIVE_GAMES;
+      if (status === "scheduled") return POLLING_INTERVALS.SCHEDULED_GAMES;
       return false;
     },
   });

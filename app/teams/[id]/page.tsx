@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -29,15 +29,10 @@ import {
 import { useTeamPro } from "@/lib/hooks/usePro";
 import { useGames } from "@/lib/hooks/useGames";
 import { cn } from "@/lib/utils";
+import { navigateBack } from "@/lib/utils/navigation";
 import { teamCssColor, teamCssColorAlpha } from "@/lib/utils/teamColors";
 
-type Tab =
-  | "overview"
-  | "schedule"
-  | "roster"
-  | "depth"
-  | "stats"
-  | "history";
+type Tab = "overview" | "schedule" | "roster" | "depth" | "stats";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "overview", label: "Overview" },
@@ -45,7 +40,6 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "depth", label: "Depth" },
   { value: "roster", label: "Roster" },
   { value: "stats", label: "Stats" },
-  { value: "history", label: "History" },
 ];
 
 export default function TeamPage() {
@@ -55,7 +49,7 @@ export default function TeamPage() {
   const [tab, setTab] = useState<Tab>("overview");
   const [compareOpen, setCompareOpen] = useState(false);
 
-  const { data: profile, isLoading, isError } = useTeam(id);
+  const { data: profile, isLoading, isError, refetch } = useTeam(id);
   const { data: roster = [] } = useTeamRoster(id);
   const { data: performances = [] } = useTeamPerformances(id);
   const { data: splits = [] } = useTeamSplits(id);
@@ -125,12 +119,14 @@ export default function TeamPage() {
     ];
   }, [profile]);
 
+  const goBack = useCallback(() => navigateBack(router), [router]);
+
   return (
     <AppShell width="feed" className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => router.back()}
+            onClick={goBack}
             className="flex min-h-[44px] items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -157,6 +153,16 @@ export default function TeamPage() {
         ) : isError || !profile ? (
           <div className="rounded-2xl bg-white/[0.04] px-6 py-12 text-center">
             <p className="text-sm font-medium">Team not found</p>
+            <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
+              This team may have moved, or the feed is temporarily down.
+            </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="mt-4 min-h-[44px] rounded-full bg-white/10 px-4 text-sm font-medium hover:bg-white/15"
+            >
+              Retry
+            </button>
           </div>
         ) : (
           <>
@@ -204,8 +210,10 @@ export default function TeamPage() {
                       className={cn(
                         "flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold",
                         r === "W"
-                          ? "bg-green-500/20 text-green-400"
-                          : "bg-red-500/20 text-red-400"
+                          ? "bg-[hsl(var(--above)/0.2)] text-[hsl(var(--above))]"
+                          : r === "T"
+                            ? "bg-white/10 text-muted-foreground"
+                            : "bg-[hsl(var(--below)/0.2)] text-[hsl(var(--below))]",
                       )}
                     >
                       {r}
@@ -249,7 +257,7 @@ export default function TeamPage() {
                     <Link
                       key={e.playerId}
                       href={`/players/${e.playerId}`}
-                      className="flex min-h-[36px] items-center gap-2 rounded-full bg-white/[0.05] px-3 py-1.5 text-xs hover:bg-white/10"
+                      className="flex min-h-[44px] items-center gap-2 rounded-full bg-white/[0.05] px-3 py-1.5 text-xs hover:bg-white/10"
                     >
                       <span className="font-semibold">
                         {e.position} {e.name.split(" ").slice(-1)[0]}
@@ -398,44 +406,14 @@ export default function TeamPage() {
               activeId={tab}
               title="Splits"
             >
-              <SplitsTable splits={splits} />
-            </AdaptiveSection>
-
-            <AdaptiveSection id="history" activeId={tab} title="History">
-              <div className="space-y-2">
-                {profile.seasons.map((season, idx) => {
-                  const w = Math.max(
-                    4,
-                    profile.seasonStats.wins - idx * 2
-                  );
-                  const l = profile.seasonStats.losses + idx;
-                  return (
-                    <div
-                      key={season.id}
-                      className="rounded-2xl bg-white/[0.05] px-4 py-3"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold">{season.label}</span>
-                        <span className="text-sm tabular-nums text-muted-foreground">
-                          {w}-{l}
-                        </span>
-                      </div>
-                      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        {profile.seasonStats.metrics.map((m) => (
-                          <div key={m.label}>
-                            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                              {m.label}
-                            </div>
-                            <div className="text-sm font-semibold tabular-nums">
-                              {m.value}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              {splits.length > 0 ? (
+                <SplitsTable splits={splits} />
+              ) : (
+                <div className="rounded-2xl bg-white/[0.04] px-6 py-10 text-center text-sm text-muted-foreground">
+                  Advanced splits need a computed game-log pipeline. Season
+                  counting stats are on the overview.
+                </div>
+              )}
             </AdaptiveSection>
             </div>
 

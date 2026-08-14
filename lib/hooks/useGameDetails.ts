@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { getProvider } from "@/lib/data";
+import { POLLING_INTERVALS } from "@/lib/constants";
 
 export function useGameDetails(gameId: string | null) {
   return useQuery({
@@ -16,9 +17,8 @@ export function useGameDetails(gameId: string | null) {
     staleTime: 15_000,
     refetchInterval: (query) => {
       const status = query.state.data?.header.status;
-      if (status === "live") return 30_000;
-      if (status === "scheduled") return 60_000;
-      // Final / closed — almost never changes in mock; long poll only as safety.
+      if (status === "live") return POLLING_INTERVALS.LIVE_GAMES;
+      if (status === "scheduled") return POLLING_INTERVALS.SCHEDULED_GAMES;
       return false;
     },
   });

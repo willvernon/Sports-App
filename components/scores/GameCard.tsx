@@ -103,6 +103,7 @@ export const GameCard = memo(function GameCard({
 
   return (
     <article
+      data-testid="game-card"
       className={cn(
         "group relative flex w-full flex-col rounded-2xl bg-white/[0.05]",
         "transition-colors md:hover:bg-white/[0.07]",

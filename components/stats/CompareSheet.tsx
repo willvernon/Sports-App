@@ -1,14 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { useCompareMetrics } from "@/lib/hooks/useTeam";
 import { usePlayerSearch } from "@/lib/hooks/usePlayer";
+import { useDebouncedValue } from "@/lib/hooks/useDebouncedValue";
+import { getProvider } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import type { League, RankedMetric } from "@/lib/types";
 
@@ -30,7 +34,26 @@ export function CompareSheet({
   league,
 }: CompareSheetProps) {
   const [rightId, setRightId] = useState<string | null>(null);
-  const { data: search } = usePlayerSearch("", kind === "player" ? "players" : "teams");
+  const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query, 300);
+
+  useEffect(() => {
+    if (!open) {
+      setRightId(null);
+      setQuery("");
+    }
+  }, [open]);
+
+  const { data: search } = usePlayerSearch(
+    kind === "player" ? debouncedQuery : "",
+    "players"
+  );
+  const { data: leagueTeams = [] } = useQuery({
+    queryKey: ["teams", league ?? "all"],
+    queryFn: () => getProvider().getTeams(league),
+    enabled: open && kind === "team",
+    staleTime: 60 * 60 * 1000,
+  });
   const { data: leftMetrics = [] } = useCompareMetrics(
     open ? kind : null,
     open ? leftId : null
@@ -40,16 +63,30 @@ export function CompareSheet({
     rightId
   );
 
-  const options = useMemo(() => {
-    if (kind === "player") {
-      return (search?.players ?? [])
-        .filter((p) => p.id !== leftId && (!league || p.league === league))
-        .slice(0, 40);
-    }
-    return (search?.teams ?? [])
-      .filter((t) => t.id !== leftId && (!league || t.league === league))
+  const playerOptions = useMemo(() => {
+    return (search?.players ?? [])
+      .filter((p) => p.id !== leftId && (!league || p.league === league))
       .slice(0, 40);
-  }, [kind, search, leftId, league]);
+  }, [search, leftId, league]);
+
+  const teamOptions = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return leagueTeams
+      .filter((t) => t.id !== leftId && (!league || t.league === league))
+      .filter((t) => {
+        if (!needle) return true;
+        return (
+          t.display_name.toLowerCase().includes(needle) ||
+          t.abbreviation.toLowerCase().includes(needle)
+        );
+      })
+      .slice(0, 40);
+  }, [leagueTeams, leftId, league, query]);
+
+  const rightLabel =
+    kind === "player"
+      ? playerOptions.find((p) => p.id === rightId)?.name ?? "Select"
+      : teamOptions.find((t) => t.id === rightId)?.display_name ?? "Select";
 
   const rows = useMemo(() => {
     const labels = new Set<string>();
@@ -61,16 +98,6 @@ export function CompareSheet({
       right: rightMetrics.find((m) => m.label === label),
     }));
   }, [leftMetrics, rightMetrics]);
-
-  const rightLabel =
-    kind === "player"
-      ? options.find((o) => "id" in o && o.id === rightId && "name" in o)
-        ? (options as { id: string; name: string }[]).find((o) => o.id === rightId)
-            ?.name
-        : "Select"
-      : (options as { id: string; display_name: string }[]).find(
-          (o) => o.id === rightId
-        )?.display_name ?? "Select";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -88,6 +115,18 @@ export function CompareSheet({
           </div>
 
           <label className="block text-xs text-muted-foreground">
+            {kind === "player" ? "Search a player" : "Filter teams"}
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={
+                kind === "player" ? "e.g. Mahomes" : "e.g. Bills"
+              }
+              className="mt-1 min-h-[44px]"
+            />
+          </label>
+
+          <label className="block text-xs text-muted-foreground">
             Compare with
             <select
               className="mt-1 min-h-[44px] w-full rounded-xl border border-white/10 bg-white/5 px-3 text-sm text-foreground outline-none"
@@ -96,20 +135,12 @@ export function CompareSheet({
             >
               <option value="">Select {kind}…</option>
               {kind === "player"
-                ? (options as { id: string; name: string; teamAbbr: string }[]).map(
-                    (p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.teamAbbr})
-                      </option>
-                    )
-                  )
-                : (
-                    options as {
-                      id: string;
-                      display_name: string;
-                      abbreviation: string;
-                    }[]
-                  ).map((t) => (
+                ? playerOptions.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.teamAbbr})
+                    </option>
+                  ))
+                : teamOptions.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.display_name} ({t.abbreviation})
                     </option>
@@ -119,9 +150,17 @@ export function CompareSheet({
         </div>
 
         <div className="max-h-[45vh] overflow-y-auto px-4 py-3">
-          {!rightId ? (
+          {kind === "player" && query.trim().length > 0 && query.trim().length < 2 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              Type at least two characters.
+            </p>
+          ) : !rightId ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               Pick someone to compare.
+            </p>
+          ) : rows.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              No overlapping season stats for this pair yet.
             </p>
           ) : (
             <div className="space-y-2">
@@ -151,7 +190,6 @@ function CompareRow({
   const rightN = parseFloat(String(rightVal).replace(/,/g, ""));
   const bothNum = !Number.isNaN(leftN) && !Number.isNaN(rightN);
 
-  // Prefer positional percentile when both sides carry rank context.
   const leftPct = row.left?.percentile;
   const rightPct = row.right?.percentile;
   const leftWins =

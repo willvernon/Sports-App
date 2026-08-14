@@ -138,7 +138,9 @@ export function MarketBoardPanel({
       <div className="rounded-2xl bg-white/[0.04] p-3.5">
         <div className="mb-2 flex items-center justify-between">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Public ticket vs money
+            {markets.public.source === "implied"
+              ? "Implied win probability"
+              : "Public ticket vs money"}
           </h3>
           {markets.public.sharpLean && (
             <span className="rounded-full bg-primary/20 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">
@@ -147,19 +149,31 @@ export function MarketBoardPanel({
           )}
         </div>
         <div className="space-y-2">
-          <Bar
-            label="Tickets on home"
-            pct={markets.public.homeBetPct}
-            color="bg-white/40"
-          />
-          <Bar
-            label="Money on home"
-            pct={markets.public.homeMoneyPct}
-            color="bg-primary"
-          />
+          {markets.public.source === "implied" ? (
+            <Bar
+              label="Home win (no-vig ML)"
+              pct={markets.public.homeBetPct}
+              color="bg-primary"
+            />
+          ) : (
+            <>
+              <Bar
+                label="Tickets on home"
+                pct={markets.public.homeBetPct}
+                color="bg-white/40"
+              />
+              <Bar
+                label="Money on home"
+                pct={markets.public.homeMoneyPct}
+                color="bg-primary"
+              />
+            </>
+          )}
         </div>
         <p className="mt-2 text-[10px] text-muted-foreground">
-          Source: {markets.public.source}
+          {markets.public.source === "implied"
+            ? "Vig-removed moneyline, not ticket or handle share."
+            : `Source: ${markets.public.source}`}
         </p>
       </div>
 

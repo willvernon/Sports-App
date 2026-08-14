@@ -9,6 +9,7 @@ type Entry<T> = {
 };
 
 const store = new Map<string, Entry<unknown>>();
+let writes = 0;
 
 export function memoryGet<T>(key: string): T | null {
   const entry = store.get(key);
@@ -26,6 +27,7 @@ export function memorySet<T>(key: string, value: T, ttlSeconds: number): void {
     value,
     expiresAt: Date.now() + ttlSeconds * 1000,
   });
+  if (++writes % 32 === 0) memorySweep();
 }
 
 export function memoryDel(key: string): void {

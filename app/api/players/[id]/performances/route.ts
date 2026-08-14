@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchPlayerPerformances } from "@/lib/espn/service";
+import { apiFail } from "@/lib/api/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,10 +20,10 @@ export async function GET(
     );
     return res;
   } catch (error) {
-    console.error("[api/players/id/performances]", error);
-    return NextResponse.json(
-      { error: "Failed to fetch performances" },
-      { status: 502 }
+    return apiFail(
+      "api/players/id/performances",
+      error,
+      "Failed to fetch performances"
     );
   }
 }

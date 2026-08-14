@@ -7,9 +7,11 @@ import type { SearchType } from "@/lib/types";
 const PLAYER_STALE = 2 * 60_000;
 
 export function usePlayerSearch(q: string, type: SearchType = "all") {
+  const trimmed = q.trim();
   return useQuery({
-    queryKey: ["search", q, type],
-    queryFn: () => getProvider().search({ q, type }),
+    queryKey: ["search", trimmed, type],
+    queryFn: () => getProvider().search({ q: trimmed, type }),
+    enabled: trimmed.length >= 2,
     placeholderData: (prev) => prev,
     staleTime: 30_000,
   });

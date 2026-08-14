@@ -412,5 +412,6 @@ export function transformGamePro(
     h2h: transformH2H(game, summary),
     keyMatchups: transformKeyMatchups(game, summary),
     sampleNote: "ESPN summary · markets + scoring plays when available",
+    gameStatus: game.status,
   };
 }

@@ -10,6 +10,7 @@ import { useGame } from "@/lib/hooks/useGame";
 import { useToggleWatch } from "@/lib/hooks/useToggleWatch";
 import { useQuery } from "@tanstack/react-query";
 import { getProvider } from "@/lib/data";
+import { navigateBack } from "@/lib/utils/navigation";
 
 export default function GamePage() {
   const params = useParams();
@@ -31,12 +32,7 @@ export default function GamePage() {
   const toggleWatch = useToggleWatch();
 
   const goBack = useCallback(() => {
-    // Prefer history so filter/scope on /scores is preserved; fall back to slate.
-    if (typeof window !== "undefined" && window.history.length > 1) {
-      router.back();
-      return;
-    }
-    router.push("/scores");
+    navigateBack(router);
   }, [router]);
 
   if (isLoading) {

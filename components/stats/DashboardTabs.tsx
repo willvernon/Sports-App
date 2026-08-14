@@ -34,7 +34,7 @@ export function DashboardTabs<T extends string>({
               aria-selected={active}
               onClick={() => onChange(tab.value)}
               className={cn(
-                "min-h-[40px] shrink-0 rounded-full px-4 text-sm font-semibold transition-colors active:scale-[0.97]",
+                "min-h-[44px] shrink-0 rounded-full px-4 text-sm font-semibold transition-colors active:scale-[0.97]",
                 active
                   ? "bg-white text-black"
                   : "bg-white/5 text-muted-foreground hover:bg-white/10 hover:text-foreground"

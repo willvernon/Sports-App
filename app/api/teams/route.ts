@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchAllTeams } from "@/lib/espn/service";
+import { apiFail } from "@/lib/api/errors";
 import type { League } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -30,10 +31,6 @@ export async function GET(request: NextRequest) {
     );
     return res;
   } catch (error) {
-    console.error("[api/teams]", error);
-    return NextResponse.json(
-      { error: "Failed to fetch teams" },
-      { status: 502 }
-    );
+    return apiFail("api/teams", error, "Failed to fetch teams");
   }
 }

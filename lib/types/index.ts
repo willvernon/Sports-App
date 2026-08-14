@@ -736,6 +736,8 @@ export interface GameProContext {
   h2h: H2HSeries;
   keyMatchups: KeyMatchupRow[];
   sampleNote: string;
+  /** Used for cache/polling — PBP presence is not a live signal. */
+  gameStatus?: Game["status"];
 }
 
 export interface BetJournalStats {

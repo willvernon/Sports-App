@@ -34,7 +34,7 @@ export function SplitsTable({ splits }: SplitsTableProps) {
             type="button"
             onClick={() => setWindow(w)}
             className={cn(
-              "min-h-[36px] shrink-0 rounded-full px-3 text-xs font-semibold",
+              "min-h-[44px] shrink-0 rounded-full px-3 text-xs font-semibold",
               window === w
                 ? "bg-white/15 text-foreground"
                 : "bg-white/5 text-muted-foreground"
@@ -51,7 +51,7 @@ export function SplitsTable({ splits }: SplitsTableProps) {
             type="button"
             onClick={() => setContext(c.value)}
             className={cn(
-              "min-h-[36px] flex-1 rounded-full px-3 text-xs font-semibold",
+              "min-h-[44px] flex-1 rounded-full px-3 text-xs font-semibold",
               context === c.value
                 ? "bg-white/15 text-foreground"
                 : "bg-white/5 text-muted-foreground"
