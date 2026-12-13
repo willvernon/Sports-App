@@ -7,7 +7,10 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { PeriodTabs } from "@/components/layout/PeriodTabs";
-import { SportSelector, type SportValue } from "@/components/layout/SportSelector";
+import {
+  SportSelector,
+  type SportValue,
+} from "@/components/layout/SportSelector";
 import { GamesFilterMenu } from "@/components/layout/GamesFilterMenu";
 import { GameCard } from "@/components/scores/GameCard";
 import { DateSeparator } from "@/components/scores/DateSeparator";
@@ -105,8 +108,7 @@ function ScoresContent() {
   const effectiveSport: SportValue = teamId ? "all" : sport;
   const effectiveFilter: GamesFilter = teamId ? "all" : filter;
 
-  const userTimezone =
-    profile?.timezone || deviceTimezone() || undefined;
+  const userTimezone = profile?.timezone || deviceTimezone() || undefined;
 
   /*
    * Profile is localStorage-backed and resolves in one tick, but until then
@@ -139,9 +141,7 @@ function ScoresContent() {
     // Only treat a truly empty *unfiltered* today board as offseason.
     // My Teams / Watching empties are intentional filter results, not a dead slate.
     const unfilteredEmpty =
-      effectiveFilter === "all" &&
-      !teamId &&
-      gamesData.games.length === 0;
+      effectiveFilter === "all" && !teamId && gamesData.games.length === 0;
 
     if (unfilteredEmpty && dateScope === "today") {
       setEmptyTodayFallback(true);
@@ -158,7 +158,8 @@ function ScoresContent() {
     dateScope,
   ]);
 
-  const { data: fantasyPlayers, isLoading: fantasyLoading } = useFantasyRoster();
+  const { data: fantasyPlayers, isLoading: fantasyLoading } =
+    useFantasyRoster();
   const { data: teams } = useQuery({
     queryKey: ["teams"],
     queryFn: () => getProvider().getTeams(),
@@ -207,7 +208,8 @@ function ScoresContent() {
     router.replace(qs ? `/scores?${qs}` : "/scores", { scroll: false });
   }
 
-  const showLeagueBadge = Boolean(teamId) || sport === "all" || filter !== "all";
+  const showLeagueBadge =
+    Boolean(teamId) || sport === "all" || filter !== "all";
 
   // Stable handlers so GameCard memo survives live polls.
   const handleToggleWatch = useCallback(
@@ -245,14 +247,16 @@ function ScoresContent() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href={`/teams/${teamId}`}
-            className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium hover:bg-white/15"
+            className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium
+              hover:bg-white/15"
           >
             Team: {teamLabel} → Dashboard
           </Link>
           <button
             type="button"
             aria-label="Clear team filter"
-            className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10"
+            className="flex h-11 w-11 items-center justify-center rounded-full
+              hover:bg-white/10"
             onClick={() => replaceParams({ team: null })}
           >
             <X className="h-4 w-4" />
@@ -266,13 +270,10 @@ function ScoresContent() {
       */}
       <div className="space-y-4">
         {/*
-          Controls stack on mobile and share a line from lg when they fit.
-          They *wrap* rather than compress: a chip row squeezed into a
-          scroll container hides options behind a gesture, which is the
-          opposite of one-tap. Wrapping to a second line costs ~44px and
-          keeps every option visible.
+          One wrapping row: sports + quiet filters, period tabs on the
+          right from md. They wrap rather than hide behind a scroll.
         */}
-        <div className="space-y-3 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4 lg:gap-y-3 lg:space-y-0">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {!teamId && (
             <>
               <SportSelector
@@ -286,7 +287,10 @@ function ScoresContent() {
             </>
           )}
 
-          <div className="lg:ml-auto lg:w-[min(100%,420px)]">
+          <div
+            className="min-w-[min(100%,220px)] flex-1 md:ml-auto
+              md:max-w-[420px] md:flex-none"
+          >
             <PeriodTabs
               value={dateScope}
               onChange={(value) => replaceParams({ scope: value })}
@@ -304,7 +308,8 @@ function ScoresContent() {
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="mt-4 min-h-[44px] rounded-full bg-white/10 px-4 text-sm font-medium hover:bg-white/15"
+                className="mt-4 min-h-[44px] rounded-full bg-white/10 px-4
+                  text-sm font-medium hover:bg-white/15"
               >
                 Reload
               </button>
@@ -315,20 +320,26 @@ function ScoresContent() {
             {showGamesSkeleton ? (
               <GameGrid>
                 {Array.from({ length: 8 }).map((_, i) => (
-                  <Skeleton key={i} className="h-[180px] w-full rounded-2xl" />
+                  <Skeleton key={i} className="h-[200px] w-full rounded-2xl" />
                 ))}
               </GameGrid>
             ) : gamesError ? (
-              <div className="rounded-2xl bg-white/[0.04] px-6 py-12 text-center">
+              <div
+                className="rounded-2xl bg-white/[0.04] px-6 py-12 text-center"
+              >
                 <p className="text-sm font-medium">Couldn’t load live scores</p>
-                <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
+                <p
+                  className="mx-auto mt-1 max-w-sm text-xs
+                    text-muted-foreground"
+                >
                   The scoreboard feed is unavailable right now. Check your
                   connection and try again.
                 </p>
                 <button
                   type="button"
                   onClick={() => refetchGames()}
-                  className="mt-4 min-h-[44px] rounded-full bg-white/10 px-4 text-sm font-medium hover:bg-white/15"
+                  className="mt-4 min-h-[44px] rounded-full bg-white/10 px-4
+                    text-sm font-medium hover:bg-white/15"
                 >
                   Retry
                 </button>
@@ -387,13 +398,16 @@ function ScoresContent() {
 /**
  * Card grid — roomy enough for logos + names without feeling cramped.
  *
- * `auto-fill` + minmax packs as many columns as fit (≈2–3 on tablet,
- * 3–4 on desktop) without stretching into oversized singles.
+ * `auto-fill` + minmax packs as many columns as fit (≈2 on tablet,
+ * 3 on laptop, 4 on the 1680 cap) without stretching into singles.
  * `items-stretch` keeps row heights even.
  */
 function GameGrid({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-1 items-stretch gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(280px,1fr))] sm:gap-3">
+    <div
+      className="grid grid-cols-1 items-stretch gap-2.5
+        sm:grid-cols-[repeat(auto-fill,minmax(320px,1fr))] sm:gap-3"
+    >
       {children}
     </div>
   );
@@ -420,7 +434,7 @@ function EmptyState({
             : dateScope === "today"
               ? "No NFL / NBA / CFB / CBB games on the calendar today (offseason days are often empty). Check Upcoming for the next slate."
               : dateScope === "yesterday"
-                ? "No finals from yesterday in these leagues. Try Previous for the last week, or Upcoming for the next slate."
+                ? "No finals from yesterday in these leagues. Try Last week, or Upcoming for the next slate."
                 : dateScope === "previous"
                   ? "No games in the last week for these leagues. Switch to Upcoming when the season slate is loaded."
                   : "No upcoming games in this window. Try All sports or another filter.";
@@ -434,7 +448,8 @@ function EmptyState({
       {filter === "all" && dateScope !== "upcoming" && (
         <Link
           href="/scores?scope=upcoming&sport=all&filter=all"
-          className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-white/10 px-4 text-sm font-medium hover:bg-white/15"
+          className="mt-4 inline-flex min-h-[44px] items-center rounded-full
+            bg-white/10 px-4 text-sm font-medium hover:bg-white/15"
         >
           View upcoming slate
         </Link>

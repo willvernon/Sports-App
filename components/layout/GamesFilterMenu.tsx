@@ -23,7 +23,8 @@ export function GamesFilterMenu({
 }: GamesFilterMenuProps) {
   return (
     <div
-      className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="-mx-1 flex w-max max-w-full gap-1.5 overflow-x-auto px-1 pb-0.5
+        [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       role="group"
       aria-label="Filter games"
     >
@@ -37,11 +38,12 @@ export function GamesFilterMenu({
             aria-pressed={active}
             onClick={() => onFilterChange(option.value as GamesFilter)}
             className={cn(
-              "flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors",
+              `flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-3
+              text-[13px] font-medium transition-colors`,
               "active:scale-[0.97]",
               active
-                ? "bg-white/15 text-foreground"
-                : "bg-white/5 text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                ? "bg-white/10 text-foreground"
+                : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
             )}
           >
             {option.value === "watching" && (
