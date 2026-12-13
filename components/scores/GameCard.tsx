@@ -2,8 +2,8 @@
 
 import { memo, type ReactNode } from "react";
 import Link from "next/link";
-import { MapPin, Star, Tv } from "lucide-react";
-import type { Game } from "@/lib/types";
+import { Star, Tv } from "lucide-react";
+import type { Game, GameWeather, Team } from "@/lib/types";
 import { formatTime } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import {
@@ -47,12 +47,15 @@ function statusCenter(
   return { text: formatTime(game.scheduled_date, timezone) };
 }
 
+function trimRecord(record?: string): string | undefined {
+  const trimmed = record?.trim();
+  return trimmed || undefined;
+}
+
 /**
- * Center-oriented card — away left / home right, shared horizontal rows.
- *
- * A 3-column grid with matching rows keeps logos, names, and lines locked
- * to the same baseline on both sides so the card doesn't feel lopsided or
- * sparse.
+ * Stacked scoreboard — away on top, home below, the number that matters
+ * (spread or score) on the right so the row fills the card instead of
+ * leaving a hole in the middle.
  */
 export const GameCard = memo(function GameCard({
   game,
@@ -80,15 +83,11 @@ export const GameCard = memo(function GameCard({
     : null;
   const openLabel = `${awayAbbr} at ${homeAbbr}${specialLabel ? `, ${specialLabel}` : ""}`;
 
-  const favored =
-    game.status === "scheduled" ? favoredSide(game) : null;
-  const consensus =
-    game.status === "scheduled" ? resolveConsensus(game) : null;
+  const favored = game.status === "scheduled" ? favoredSide(game) : null;
+  const consensus = game.status === "scheduled" ? resolveConsensus(game) : null;
 
-  const awayWon =
-    isFinal && (game.away_score ?? 0) > (game.home_score ?? 0);
-  const homeWon =
-    isFinal && (game.home_score ?? 0) > (game.away_score ?? 0);
+  const awayWon = isFinal && (game.away_score ?? 0) > (game.home_score ?? 0);
+  const homeWon = isFinal && (game.home_score ?? 0) > (game.away_score ?? 0);
   // Only dim a loser when there is a clear winner (ties keep both full opacity).
   const dimAway = isFinal && homeWon;
   const dimHome = isFinal && awayWon;
@@ -136,133 +135,75 @@ export const GameCard = memo(function GameCard({
         />
       ) : null}
 
-      <div className="pointer-events-none relative z-10 flex min-w-0 flex-1 flex-col px-3.5 pb-3 pt-2.5">
-        {/* Header: league · kickoff · star gutter */}
+      <div
+        className="pointer-events-none relative z-10 flex min-w-0 flex-1
+          flex-col px-3.5 pb-3 pt-2.5"
+      >
         <div
           className={cn(
-            "mb-2 flex items-center gap-1.5",
+            "mb-2.5 flex items-center gap-1.5",
             onToggleWatch && "pr-10"
           )}
         >
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5">
             {showLeagueBadge && (
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <span
+                className="text-[11px] font-semibold uppercase tracking-wide
+                  text-muted-foreground"
+              >
                 {game.league}
               </span>
             )}
             {special && (
               <SpecialGameBadge type={special} league={game.league} />
             )}
-          </div>
-          <span
-            className={cn(
-              "shrink-0 text-sm font-semibold tabular-nums",
-              status.live ? "text-red-400" : "text-muted-foreground"
-            )}
-          >
-            {status.live && (
-              <span className="mr-1.5 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
-            )}
-            {status.text}
-          </span>
-        </div>
-
-        {/*
-          Matchup grid — rows stay synchronized:
-            1 logos + @
-            2 short names
-            3 record · line  OR  score
-        */}
-        <div className="grid grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1">
-          {/* Row 1 — logos */}
-          <div className="flex items-center justify-start gap-1.5">
-            <TeamLogo team={away} size={36} />
-            {game.possession === "away" && game.status === "live" && (
-              <PossessionIndicator league={game.league} size={12} />
-            )}
-          </div>
-          <div className="flex items-center justify-center self-center">
             <span
-              aria-hidden
-              className="text-sm font-semibold leading-none text-muted-foreground/80"
+              className={cn(
+                "shrink-0 text-sm font-semibold tabular-nums",
+                status.live ? "text-red-400" : "text-muted-foreground"
+              )}
             >
-              @
+              {status.live && (
+                <span
+                  className="mr-1.5 inline-block h-1.5 w-1.5 animate-pulse
+                    rounded-full bg-red-500"
+                />
+              )}
+              {status.text}
             </span>
           </div>
-          <div className="flex items-center justify-end gap-1.5">
-            {game.possession === "home" && game.status === "live" && (
-              <PossessionIndicator league={game.league} size={12} />
-            )}
-            <TeamLogo team={home} size={36} />
-          </div>
+        </div>
 
-          {/* Row 2 — names (short display name only — no abbr stack) */}
-          <div className="min-w-0 text-left">
-            <span className="sr-only">Away:</span>
-            <div
-              className={cn(
-                "truncate text-sm font-semibold leading-snug tracking-tight",
-                dimAway && "opacity-55"
-              )}
-              title={away?.name ?? awayName}
-            >
-              {awayName}
-            </div>
-          </div>
-          <div />
-          <div className="min-w-0 text-right">
-            <span className="sr-only">Home:</span>
-            <div
-              className={cn(
-                "truncate text-sm font-semibold leading-snug tracking-tight",
-                dimHome && "opacity-55"
-              )}
-              title={home?.name ?? homeName}
-            >
-              {homeName}
-            </div>
-          </div>
-
-          {/* Row 3 — record + spread, or big scores */}
-          {showScores ? (
-            <>
-              <div
-                className={cn(
-                  "text-left text-2xl font-bold tabular-nums leading-none tracking-tight",
-                  dimAway && "opacity-55"
-                )}
-              >
-                {game.away_score ?? 0}
-              </div>
-              <div />
-              <div
-                className={cn(
-                  "text-right text-2xl font-bold tabular-nums leading-none tracking-tight",
-                  dimHome && "opacity-55"
-                )}
-              >
-                {game.home_score ?? 0}
-              </div>
-            </>
-          ) : (
-            <>
-              <SideMeta
-                align="left"
-                abbr={awayAbbr}
-                record={game.away_record}
-                line={awayLine}
-                isFavored={favored === "away"}
-              />
-              <div />
-              <SideMeta
-                align="right"
-                abbr={homeAbbr}
-                record={game.home_record}
-                line={homeLine}
-                isFavored={favored === "home"}
-              />
-            </>
-          )}
+        <div className="flex flex-col gap-2">
+          <TeamRow
+            label="Away"
+            team={away}
+            name={awayName}
+            title={away?.name ?? awayName}
+            abbr={awayAbbr}
+            record={trimRecord(game.away_record)}
+            number={showScores ? String(game.away_score ?? 0) : awayLine}
+            numberKind={showScores ? "score" : "line"}
+            isFavored={favored === "away"}
+            dimmed={dimAway}
+            hasPossession={game.possession === "away" && game.status === "live"}
+            league={game.league}
+          />
+          <TeamRow
+            label="Home"
+            isHome
+            team={home}
+            name={homeName}
+            title={home?.name ?? homeName}
+            abbr={homeAbbr}
+            record={trimRecord(game.home_record)}
+            number={showScores ? String(game.home_score ?? 0) : homeLine}
+            numberKind={showScores ? "score" : "line"}
+            isFavored={favored === "home"}
+            dimmed={dimHome}
+            hasPossession={game.possession === "home" && game.status === "live"}
+            league={game.league}
+          />
         </div>
 
         {consensus && (
@@ -275,7 +216,12 @@ export const GameCard = memo(function GameCard({
         )}
 
         {facts.length > 0 && (
-          <div className="mt-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 border-t border-white/5 pt-2 text-[11px] leading-tight text-muted-foreground [&>*]:inline-flex [&>*]:max-w-full [&>*]:items-center">
+          <div
+            className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-0.5
+              border-t border-white/5 pt-2 text-[11px] leading-tight
+              text-muted-foreground [&>*]:inline-flex [&>*]:max-w-full
+              [&>*]:items-center"
+          >
             {facts}
           </div>
         )}
@@ -292,14 +238,16 @@ export const GameCard = memo(function GameCard({
             event.stopPropagation();
             onToggleWatch(game.id);
           }}
-          className="absolute right-1 top-0.5 z-20 flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/10"
+          className="absolute right-1 top-0.5 z-20 flex h-11 w-11 items-center
+            justify-center rounded-full transition-colors hover:bg-white/10"
         >
           <Star
             className={cn(
               "h-3.5 w-3.5",
               isWatching
                 ? "fill-yellow-400 text-yellow-400"
-                : "text-muted-foreground"
+                : `text-muted-foreground md:text-muted-foreground/40
+                  md:group-hover:text-muted-foreground`
             )}
           />
         </button>
@@ -308,50 +256,91 @@ export const GameCard = memo(function GameCard({
   );
 });
 
-/** Abbr · record · line on one compact row so both sides stay the same height. */
-function SideMeta({
-  align,
+function TeamRow({
+  label,
+  isHome = false,
+  team,
+  name,
+  title,
   abbr,
   record,
-  line,
+  number,
+  numberKind,
   isFavored,
+  dimmed,
+  hasPossession,
+  league,
 }: {
-  align: "left" | "right";
+  label: string;
+  isHome?: boolean;
+  team?: Team;
+  name: string;
+  title: string;
   abbr: string;
   record?: string;
-  line?: string | null;
+  number?: string | null;
+  numberKind: "line" | "score";
   isFavored?: boolean;
+  dimmed?: boolean;
+  hasPossession?: boolean;
+  league: Game["league"];
 }) {
   return (
     <div
       className={cn(
-        "flex min-h-[1.25rem] flex-wrap items-baseline gap-x-1.5 gap-y-0 text-xs tabular-nums leading-none",
-        align === "right" && "justify-end text-right"
+        "flex min-w-0 items-center gap-2.5",
+        dimmed && "opacity-55"
       )}
     >
-      <span className="font-semibold uppercase tracking-wide text-muted-foreground">
-        {abbr}
-      </span>
-      {record && (
-        <span className="text-muted-foreground/80">{record}</span>
-      )}
-      {line ? (
-        <span
-          className={cn(
-            "font-semibold",
-            isFavored ? "text-foreground" : "text-muted-foreground"
-          )}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <TeamLogo team={team} size={36} />
+        {hasPossession && <PossessionIndicator league={league} size={12} />}
+      </div>
+      <div className="min-w-0 flex-1">
+        <span className="sr-only">{label}:</span>
+        <div
+          className="flex min-w-0 items-baseline gap-1 truncate text-sm
+            font-semibold leading-snug tracking-tight"
+          title={title}
         >
-          {line}
-        </span>
-      ) : (
-        // Keep row height when a side has no market.
-        <span className="invisible font-semibold" aria-hidden>
-          PK
-        </span>
-      )}
+          {isHome && (
+            <span aria-hidden className="font-semibold text-muted-foreground">
+              @
+            </span>
+          )}
+          <span className="truncate">{name}</span>
+        </div>
+        <div className="truncate text-xs tabular-nums text-muted-foreground">
+          <span className="font-semibold uppercase tracking-wide">{abbr}</span>
+          {record && (
+            <span className="text-muted-foreground/80"> {record}</span>
+          )}
+        </div>
+      </div>
+      <div
+        className={cn(
+          "shrink-0 tabular-nums",
+          numberKind === "score"
+            ? "text-2xl font-bold leading-none tracking-tight"
+            : "min-w-[2.75rem] text-right text-sm font-semibold leading-none",
+          numberKind === "line" &&
+            (isFavored ? "text-foreground" : "text-muted-foreground")
+        )}
+      >
+        {number || (
+          <span className="invisible font-semibold" aria-hidden>
+            PK
+          </span>
+        )}
+      </div>
     </div>
   );
+}
+
+function weatherMatters(weather?: GameWeather): boolean {
+  if (!weather) return false;
+  if (weather.is_indoor) return true;
+  return typeof weather.wind_mph === "number" && weather.wind_mph >= 15;
 }
 
 function buildFacts(game: Game) {
@@ -365,38 +354,19 @@ function buildFacts(game: Game) {
     );
   }
 
-  const channels = [game.broadcast, ...(game.streaming ?? [])].filter(
-    Boolean
-  );
-  if (channels.length > 0) {
+  const broadcast = game.broadcast || game.streaming?.[0];
+  if (broadcast) {
     facts.push(
-      <span key="tv" title={channels.join(", ")}>
+      <span key="tv" title={broadcast}>
         <Tv className="mr-0.5 h-3 w-3 shrink-0" />
-        <span className="max-w-[6.5rem] truncate sm:max-w-[9rem]">
-          {channels.join(" · ")}
-        </span>
+        <span className="max-w-[9rem] truncate">{broadcast}</span>
       </span>
     );
   }
 
-  if (game.venue_name) {
-    facts.push(
-      <span
-        key="venue"
-        className="min-w-0"
-        title={[game.venue_name, game.venue_city].filter(Boolean).join(" · ")}
-      >
-        <MapPin className="mr-0.5 h-3 w-3 shrink-0" />
-        <span className="max-w-[6.5rem] truncate sm:max-w-[9rem]">
-          {game.venue_name}
-        </span>
-      </span>
-    );
+  if (weatherMatters(game.weather)) {
+    facts.push(<WeatherChip key="weather" weather={game.weather!} />);
   }
 
-  if (game.weather) {
-    facts.push(<WeatherChip key="weather" weather={game.weather} />);
-  }
-
-  return facts;
+  return facts.slice(0, 2);
 }
