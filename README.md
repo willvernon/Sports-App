@@ -1,6 +1,6 @@
 # Sports App
 
-**The hypercar of sports apps.** A sports tracker for people who actually follow sports — every game, line, stat and matchup you care about, with the fewest possible clicks between you and the thing you opened the app to see.
+A sports tracker for people who actually follow sports — every game, line, stat and matchup you care about, with the fewest possible clicks between you and the thing you opened the app to see.
 
 This document is the product north star. If you are an AI agent or a new contributor picking this up, **read this file first** — it describes both the vision and the honest current state, which are not the same thing.
 
@@ -16,7 +16,7 @@ This document is the product north star. If you are an AI agent or a new contrib
 
 1. **Minimize clicks to target.** Opening the app should already show you what you wanted. You should never have to keep clicking and toggling through sections and pages if good information layout could have shown it to you at once.
 2. **Show everything the user wants and none of the crap they don't care about.**
-3. **Design the UI to show the professionalism and sleekness of the app** — the reaction should be *"wow, this is the hypercar of sports apps."*
+3. **Design the UI to show the professionalism and sleekness of the app** — the reaction should be *"wow, this just works."*
 
 ### Hard design rules
 
